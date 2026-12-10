@@ -243,6 +243,28 @@ button.phone-trigger:hover:not(:disabled) {
   color: var(--vscode-list-activeSelectionForeground);
 }
 
+.phone-refresh {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 10px 10px 6px;
+  justify-content: flex-start;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--vscode-widget-border, #5a5a5a);
+  border-radius: 7px;
+  color: var(--vscode-foreground);
+}
+
+.phone-refresh:hover:not(:disabled) {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.phone-refresh .option-check {
+  color: var(--vscode-descriptionForeground);
+}
+
 .guide {
   display: flex;
   flex-direction: column;

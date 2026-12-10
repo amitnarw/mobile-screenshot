@@ -304,6 +304,14 @@ export function activate(context: vscode.ExtensionContext): void {
       case "delete": {
         const meta = captureService.findByFileName(message.fileName);
         if (meta) {
+          const choice = await vscode.window.showWarningMessage(
+            `Delete ${meta.fileName}? This cannot be undone.`,
+            { modal: true },
+            "Delete",
+          );
+          if (choice !== "Delete") {
+            return;
+          }
           await captureService.deleteScreenshot(meta);
           imageUriCache.delete(meta.filePath);
           if (selectedFileName === meta.fileName) {

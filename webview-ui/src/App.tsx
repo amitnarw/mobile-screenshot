@@ -113,6 +113,27 @@ function CheckIcon() {
   );
 }
 
+function RefreshIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+      <path d="M21 3v5h-5" />
+      <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+      <path d="M3 21v-5h5" />
+    </svg>
+  );
+}
+
 function OpenIcon() {
   return (
     <svg
@@ -388,6 +409,20 @@ export default function App() {
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    className="phone-refresh"
+                    disabled={checkingAgain}
+                    onClick={() => {
+                      setCheckingAgain(true);
+                      post({ type: "refreshDevices" });
+                    }}
+                  >
+                    <span className="option-check">
+                      <RefreshIcon />
+                    </span>
+                    {checkingAgain ? "Checking..." : "Refresh devices"}
+                  </button>
                 </div>
               </>
             ) : null}
