@@ -159,6 +159,15 @@ button.phone-trigger:hover:not(:disabled) {
   color: var(--vscode-descriptionForeground);
 }
 
+.phone-chev svg {
+  transition: transform 160ms ease;
+}
+
+/* The chevron flips while the phone list is open. */
+button.phone-trigger[aria-expanded="true"] .phone-chev svg {
+  transform: rotate(180deg);
+}
+
 .status-dot {
   width: 9px;
   height: 9px;
@@ -207,6 +216,19 @@ button.phone-trigger:hover:not(:disabled) {
   border-radius: 10px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
   overflow: hidden;
+  transform-origin: top center;
+  animation: phoneMenuIn 160ms ease-out;
+}
+
+@keyframes phoneMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .phone-option {
@@ -263,6 +285,12 @@ button.phone-trigger:hover:not(:disabled) {
 
 .phone-refresh .option-check {
   color: var(--vscode-descriptionForeground);
+}
+
+/* The refresh icon spins while the new device list is loading. */
+/* biome-ignore lint/style/noDescendingSpecificity: disabled state rule after the base icon rules. */
+.phone-refresh:disabled .option-check svg {
+  animation: spin 0.9s linear infinite;
 }
 
 .guide {
@@ -483,8 +511,15 @@ button.phone-trigger:hover:not(:disabled) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .spinner {
+  .spinner,
+  .phone-menu,
+  .phone-refresh:disabled .option-check svg {
     animation: none;
+  }
+
+  /* biome-ignore lint/style/noDescendingSpecificity: reduced motion override after the base chevron rule. */
+  .phone-chev svg {
+    transition: none;
   }
 }
 
