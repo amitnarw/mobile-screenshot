@@ -160,13 +160,15 @@ export function activate(context: vscode.ExtensionContext): void {
       persistGallery();
       await broadcastScreenshots();
       await broadcastSelected(meta.fileName);
-      const action = await vscode.window.showInformationMessage(
-        `Saved ${meta.fileName}`,
-        "Open photo",
-      );
-      if (action === "Open photo") {
-        await vscode.env.openExternal(vscode.Uri.file(meta.filePath));
-      }
+      // Do not wait for this popup. Waiting here kept the capture button
+      // stuck on "Taking screenshot..." until the popup was dismissed.
+      void vscode.window
+        .showInformationMessage(`Saved ${meta.fileName}`, "Open photo")
+        .then(async (action) => {
+          if (action === "Open photo") {
+            await vscode.env.openExternal(vscode.Uri.file(meta.filePath));
+          }
+        });
       return meta;
     } catch (err) {
       const message = errorMessage(err);

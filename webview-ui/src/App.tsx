@@ -2,16 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DeviceInfo, DeviceNotice, HostToWebviewMessage, WebviewScreenshot } from "./types";
 import { post } from "./vscode";
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 function formatTime(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
@@ -146,7 +136,6 @@ export default function App() {
   const [screenshots, setScreenshots] = useState<WebviewScreenshot[]>([]);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [notices, setNotices] = useState<DeviceNotice[]>([]);
-  const [selectedFileName, setSelectedFileName] = useState<string | undefined>();
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>();
   const [capturingDeviceId, setCapturingDeviceId] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
@@ -170,7 +159,6 @@ export default function App() {
           setNotices(message.notices);
           setDevicesReady(message.devicesReady);
           setCheckingAgain(false);
-          setSelectedFileName(message.selectedFileName ?? message.screenshots[0]?.fileName);
           if (message.selectedDeviceId) {
             setSelectedDeviceId(message.selectedDeviceId);
           }
@@ -190,7 +178,8 @@ export default function App() {
           }
           break;
         case "selected":
-          setSelectedFileName(message.fileName);
+          // The host tracks the last opened photo. The screen needs no
+          // copy of it, since every photo carries its own buttons now.
           break;
         case "capturing":
           setCapturingDeviceId(message.deviceId);
@@ -227,11 +216,6 @@ export default function App() {
     }
   }, [usableDevices, selectedDeviceId]);
 
-  const selected = useMemo(
-    () => screenshots.find((s) => s.fileName === selectedFileName) ?? screenshots[0],
-    [screenshots, selectedFileName],
-  );
-
   const capturing = capturingDeviceId !== undefined;
 
   const handleCapture = useCallback(() => {
@@ -247,7 +231,6 @@ export default function App() {
   }, []);
 
   const openShot = useCallback((fileName: string) => {
-    setSelectedFileName(fileName);
     post({ type: "selectScreenshot", fileName });
     post({ type: "openInOsViewer", fileName });
   }, []);
@@ -400,42 +383,6 @@ export default function App() {
     </div>
   ) : null;
 
-  const selectedBar = selected ? (
-    <div className="selected-bar">
-      <p className="selected-name" title={selected.fileName}>
-        {selected.fileName}
-      </p>
-      <p className="selected-meta muted">
-        {formatTime(selected.capturedAt)} · {formatBytes(selected.sizeBytes)}
-      </p>
-      <div className="selected-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => post({ type: "openInOsViewer", fileName: selected.fileName })}
-        >
-          Open photo
-        </button>
-        <button
-          type="button"
-          onClick={() => post({ type: "copyPath", fileName: selected.fileName })}
-        >
-          Copy path
-        </button>
-        <button type="button" onClick={() => post({ type: "reveal", fileName: selected.fileName })}>
-          Show in folder
-        </button>
-        <button
-          type="button"
-          className="danger"
-          onClick={() => post({ type: "delete", fileName: selected.fileName })}
-        >
-          Delete
-        </button>
-      </div>
-    </div>
-  ) : null;
-
   if (!ready) {
     return (
       <main className="app loader-screen">
@@ -464,32 +411,58 @@ export default function App() {
           </p>
         )
       ) : (
-        <>
-          {selectedBar}
-          <div className="thumb-grid">
-            {screenshots.map((shot) => {
-              const label = screenshotDeviceLabel(shot);
-              const isPicked = selected?.fileName === shot.fileName;
-              return (
+        <div className="thumb-grid">
+          {screenshots.map((shot) => {
+            const label = screenshotDeviceLabel(shot);
+            return (
+              <div key={shot.fileName} className="thumb-card">
                 <button
-                  key={shot.fileName}
                   type="button"
-                  className={isPicked ? "thumb-card picked" : "thumb-card"}
+                  className="thumb-open"
                   title={shot.fileName}
+                  aria-label={`Open ${shot.fileName}`}
                   onClick={() => openShot(shot.fileName)}
                 >
                   <img src={shot.webviewUri} alt={shot.fileName} />
-                  <span className="thumb-name">{shot.fileName}</span>
-                  <span className="thumb-meta">
-                    {label
-                      ? `${label} · ${formatTime(shot.capturedAt)}`
-                      : formatTime(shot.capturedAt)}
-                  </span>
                 </button>
-              );
-            })}
-          </div>
-        </>
+                <span className="thumb-name">{shot.fileName}</span>
+                <span className="thumb-meta">
+                  {label
+                    ? `${label} · ${formatTime(shot.capturedAt)}`
+                    : formatTime(shot.capturedAt)}
+                </span>
+                <div className="thumb-actions">
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => post({ type: "openInOsViewer", fileName: shot.fileName })}
+                  >
+                    Open
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => post({ type: "copyPath", fileName: shot.fileName })}
+                  >
+                    Copy path
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => post({ type: "reveal", fileName: shot.fileName })}
+                  >
+                    Folder
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => post({ type: "delete", fileName: shot.fileName })}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </main>
   );
