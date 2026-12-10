@@ -133,6 +133,10 @@ Press F5 in VS Code to try the extension in a test window. The unit
 tests use saved sample output from the phone tools, so they run
 with no phone connected.
 
+## About the author
+
+More of my work: [amitnarwal.com](https://amitnarwal.com)
+
 ## License
 
 MIT. See the [LICENSE](LICENSE) file in this repo.

@@ -16,7 +16,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://example.invalid/mobile-screenshot"
+    "url": "https://github.com/amitnarw/mobile-screenshot.git"
+  },
+  "bugs": {
+    "url": "https://github.com/amitnarw/mobile-screenshot/issues"
   },
   "engines": {
     "vscode": "^1.146.0"
