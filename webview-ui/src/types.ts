@@ -1,0 +1,57 @@
+export type DevicePlatform = "android" | "ios-simulator" | "ios-device";
+export type DeviceState =
+  | "device"
+  | "unauthorized"
+  | "offline"
+  | "locked"
+  | "unavailable"
+  | "unknown";
+
+export interface DeviceInfo {
+  id: string;
+  name: string;
+  platform: DevicePlatform;
+  state: DeviceState;
+  model?: string;
+  detail?: string;
+}
+
+export interface WebviewScreenshot {
+  fileName: string;
+  filePath: string;
+  webviewUri: string;
+  platform: DevicePlatform | "unknown";
+  deviceId: string;
+  deviceName: string;
+  capturedAt: string;
+  width?: number;
+  height?: number;
+  sizeBytes: number;
+}
+
+export type WebviewToHostMessage =
+  | { type: "ready" }
+  | { type: "capture"; deviceId: string }
+  | { type: "refreshDevices" }
+  | { type: "openPanel"; fileName?: string }
+  | { type: "openInEditor"; fileName: string }
+  | { type: "reveal"; fileName: string }
+  | { type: "copyPath"; fileName: string }
+  | { type: "delete"; fileName: string }
+  | { type: "openOutputFolder" }
+  | { type: "selectScreenshot"; fileName: string };
+
+export type HostToWebviewMessage =
+  | {
+      type: "init";
+      mode: "sidebar" | "panel";
+      screenshots: WebviewScreenshot[];
+      devices: DeviceInfo[];
+      selectedFileName?: string;
+      capturingDeviceId?: string;
+    }
+  | { type: "screenshots"; screenshots: WebviewScreenshot[] }
+  | { type: "devices"; devices: DeviceInfo[] }
+  | { type: "selected"; fileName: string }
+  | { type: "capturing"; deviceId?: string }
+  | { type: "error"; message: string };

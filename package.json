@@ -1,0 +1,223 @@
+{
+  "name": "mobile-screenshot",
+  "displayName": "Mobile Screenshot",
+  "description": "Capture screenshots from connected Android and iOS devices and preview them inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "mobile-screenshot",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://example.invalid/mobile-screenshot"
+  },
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1f6feb",
+    "theme": "dark"
+  },
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "mobileScreenshot.refreshDevices",
+        "title": "Refresh Devices",
+        "category": "Mobile Screenshot",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "mobileScreenshot.captureScreenshot",
+        "title": "Capture Screenshot",
+        "category": "Mobile Screenshot",
+        "icon": "$(camera)"
+      },
+      {
+        "command": "mobileScreenshot.showGalleryPanel",
+        "title": "Open Gallery Panel",
+        "category": "Mobile Screenshot",
+        "icon": "$(layout-panel)"
+      },
+      {
+        "command": "mobileScreenshot.openOutputFolder",
+        "title": "Open Screenshots Folder",
+        "category": "Mobile Screenshot",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "mobileScreenshot.openScreenshot",
+        "title": "Open Screenshot",
+        "category": "Mobile Screenshot",
+        "icon": "$(window)"
+      },
+      {
+        "command": "mobileScreenshot.revealScreenshot",
+        "title": "Reveal in Explorer",
+        "category": "Mobile Screenshot",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "mobileScreenshot.copyScreenshotPath",
+        "title": "Copy Screenshot Path",
+        "category": "Mobile Screenshot",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "mobileScreenshot.deleteScreenshot",
+        "title": "Delete Screenshot",
+        "category": "Mobile Screenshot",
+        "icon": "$(trash)"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mobileScreenshot",
+          "title": "Mobile Screenshots",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "mobileScreenshot": [
+        {
+          "id": "mobileScreenshot.devices",
+          "name": "Devices",
+          "icon": "$(device-mobile)",
+          "contextualTitle": "Devices"
+        },
+        {
+          "id": "mobileScreenshot.screenshots",
+          "name": "Screenshots",
+          "type": "webview",
+          "contextualTitle": "Screenshots"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "mobileScreenshot.refreshDevices",
+          "when": "view == mobileScreenshot.devices",
+          "group": "navigation"
+        },
+        {
+          "command": "mobileScreenshot.captureScreenshot",
+          "when": "view == mobileScreenshot.devices",
+          "group": "navigation"
+        },
+        {
+          "command": "mobileScreenshot.showGalleryPanel",
+          "when": "view == mobileScreenshot.screenshots",
+          "group": "navigation"
+        },
+        {
+          "command": "mobileScreenshot.openOutputFolder",
+          "when": "view == mobileScreenshot.screenshots",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "mobileScreenshot.captureScreenshot",
+          "when": "view == mobileScreenshot.devices && viewItem =~ /^mobileDevice\\..*\\.available$/",
+          "group": "inline"
+        },
+        {
+          "command": "mobileScreenshot.captureScreenshot",
+          "when": "view == mobileScreenshot.devices && viewItem =~ /^mobileDevice\\..*\\.available$/",
+          "group": "1_capture"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "mobileScreenshot.openScreenshot",
+          "when": "false"
+        },
+        {
+          "command": "mobileScreenshot.revealScreenshot",
+          "when": "false"
+        },
+        {
+          "command": "mobileScreenshot.copyScreenshotPath",
+          "when": "false"
+        },
+        {
+          "command": "mobileScreenshot.deleteScreenshot",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Mobile Screenshot",
+      "properties": {
+        "mobileScreenshot.adbPath": {
+          "type": "string",
+          "default": "adb",
+          "description": "Path to the Android Debug Bridge (adb) executable. Leave as 'adb' to resolve it from PATH."
+        },
+        "mobileScreenshot.outputFolder": {
+          "type": "string",
+          "default": "screenshots",
+          "description": "Folder where captured screenshots are saved. Relative paths are resolved inside the workspace; absolute paths are used as-is. When no folder is open, extension global storage is used."
+        },
+        "mobileScreenshot.filenamePattern": {
+          "type": "string",
+          "default": "{platform}-{device}-{timestamp}.png",
+          "pattern": "^[^\\\\/:*?\"<>|]+$",
+          "description": "File name pattern for captures. Tokens: {platform}, {device}, {date}, {time}, {timestamp}. Must end in .png."
+        },
+        "mobileScreenshot.commandTimeoutSeconds": {
+          "type": "number",
+          "default": 20,
+          "minimum": 5,
+          "maximum": 120,
+          "description": "Timeout, in seconds, for a single device command (listing or capture)."
+        },
+        "mobileScreenshot.useDevicectlForIosDevices": {
+          "type": "boolean",
+          "default": true,
+          "description": "Use 'xcrun devicectl' (Xcode 26.6 or newer) for physical iOS devices. Disable to list only iOS simulators on macOS."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p webview-ui/tsconfig.json",
+    "build:host": "node esbuild.js",
+    "build:host:production": "node esbuild.js --production",
+    "build:webview": "npm --prefix webview-ui run build",
+    "build": "npm run check-types && npm run build:host && npm run build:webview",
+    "build:production": "npm run check-types && npm run build:host:production && npm --prefix webview-ui run build -- --mode production",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch -p tsconfig.json",
+    "watch:webview": "npm --prefix webview-ui run dev",
+    "watch": "npm-run-all2 -p watch:esbuild watch:tsc watch:webview",
+    "compile": "npm run build",
+    "compile-tests": "node node_modules/esbuild/bin/esbuild src/test/integration/extension.test.ts --bundle --platform=node --format=cjs --external:vscode --outfile=out/test/integration/extension.test.js",
+    "lint": "biome check src webview-ui/src esbuild.js",
+    "format": "biome format --write src webview-ui/src esbuild.js",
+    "test:unit": "vitest run",
+    "pretest:integration": "npm run compile && npm run compile-tests",
+    "test:integration": "vscode-test",
+    "test": "npm run test:unit",
+    "vscode:prepublish": "npm run build:production",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "esbuild": "0.28.2",
+    "@types/vscode": "1.146.0",
+    "typescript": "7.0.2",
+    "@vscode/test-cli": "0.0.16",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "4.1.1",
+    "@biomejs/biome": "2.6.10",
+    "vitest": "5.1.2",
+    "npm-run-all2": "^8.0.4"
+  }
+}
