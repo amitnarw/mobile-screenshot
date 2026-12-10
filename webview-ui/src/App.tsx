@@ -113,6 +113,85 @@ function CheckIcon() {
   );
 }
 
+function OpenIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </svg>
+  );
+}
+
+function FolderIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      <line x1="10" y1="11" x2="10" y2="17" />
+      <line x1="14" y1="11" x2="14" y2="17" />
+    </svg>
+  );
+}
+
 function InfoIcon() {
   return (
     <svg
@@ -435,28 +514,36 @@ export default function App() {
                   <button
                     type="button"
                     className="primary"
+                    title="Open photo"
+                    aria-label="Open photo"
                     onClick={() => post({ type: "openInOsViewer", fileName: shot.fileName })}
                   >
-                    Open
+                    <OpenIcon />
                   </button>
                   <button
                     type="button"
+                    title="Copy path"
+                    aria-label="Copy path"
                     onClick={() => post({ type: "copyPath", fileName: shot.fileName })}
                   >
-                    Copy path
+                    <CopyIcon />
                   </button>
                   <button
                     type="button"
+                    title="Show in folder"
+                    aria-label="Show in folder"
                     onClick={() => post({ type: "reveal", fileName: shot.fileName })}
                   >
-                    Folder
+                    <FolderIcon />
                   </button>
                   <button
                     type="button"
                     className="danger"
+                    title="Delete"
+                    aria-label="Delete"
                     onClick={() => post({ type: "delete", fileName: shot.fileName })}
                   >
-                    Delete
+                    <TrashIcon />
                   </button>
                 </div>
               </div>

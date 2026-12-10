@@ -8,6 +8,9 @@
 
 body {
   margin: 0;
+  /* VS Code adds its own body padding in webviews. Clear it so the
+     screen can use the full sidebar width. */
+  padding: 0;
   background: var(--vscode-sideBar-background, var(--vscode-editor-background));
   color: var(--vscode-foreground);
   font-family: var(--vscode-font-family);
@@ -70,7 +73,7 @@ button.danger:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 8px;
+  padding: 12px 4px;
   height: 100vh;
   overflow-y: auto;
 }
@@ -333,11 +336,14 @@ button.phone-trigger:hover:not(:disabled) {
   margin: 4px 0 0;
 }
 
-/* Sidebar gallery. One photo per row, full width, at its real shape. */
+/* Sidebar gallery. One photo per row. Photos run edge to edge, so the
+   grid pulls out past the screen padding. Text under each photo keeps
+   a small inset instead. */
 .thumb-grid {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  margin: 0 -4px;
   padding-bottom: 10px;
 }
 
@@ -364,31 +370,43 @@ button.phone-trigger:hover:not(:disabled) {
   background: transparent;
 }
 
+/* Fixed height with cover fit keeps tall phone photos short in the
+   list. The full photo still opens in the photo app. */
 .thumb-open img {
   width: 100%;
-  height: auto;
+  height: 260px;
+  object-fit: cover;
+  object-position: top center;
   display: block;
   border-radius: 8px;
 }
 
 .thumb-actions {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
   gap: 6px;
-  margin-top: 4px;
+  margin: 4px 4px 0;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: width-only helper after button rules. */
+/* biome-ignore lint/style/noDescendingSpecificity: square icon buttons after the base button rules. */
 .thumb-actions button {
+  width: 32px;
+  height: 32px;
   min-width: 0;
-  min-height: 28px;
-  padding: 5px 6px;
+  min-height: 0;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
   border-radius: 6px;
-  font-size: 12px;
-  white-space: nowrap;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: delete sits at the right end of the row. */
+.thumb-actions button.danger {
+  margin-left: auto;
 }
 
 .thumb-name {
+  margin: 0 4px;
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -397,6 +415,7 @@ button.phone-trigger:hover:not(:disabled) {
 }
 
 .thumb-meta {
+  margin: 0 4px;
   font-size: 11px;
   color: var(--vscode-descriptionForeground);
   white-space: nowrap;

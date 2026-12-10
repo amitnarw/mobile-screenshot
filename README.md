@@ -12,8 +12,8 @@ workspace folder, and you can find all your photos in the sidebar.
 - Only one phone connected? It is picked for you. More than one?
   Tap the phone card to pick another one.
 - Click a photo and it opens in your computer photo app. Every photo
-  also has its own buttons under it to open it, copy its path, show
-  it in the folder, or delete it.
+  also has its own icon buttons under it to open it, copy its path,
+  show it in the folder, or delete it. Hover an icon to see its name.
 - Android phones work on Windows, Mac, and Linux. iPhones need a Mac.
 
 ## What you need
