@@ -43,7 +43,7 @@ export type WebviewToHostMessage =
   | { type: "capture"; deviceId: string }
   | { type: "refreshDevices" }
   | { type: "openPanel"; fileName?: string }
-  | { type: "openInEditor"; fileName: string }
+  | { type: "openInOsViewer"; fileName: string }
   | { type: "reveal"; fileName: string }
   | { type: "copyPath"; fileName: string }
   | { type: "delete"; fileName: string }
@@ -58,12 +58,20 @@ export type HostToWebviewMessage =
       screenshots: WebviewScreenshot[];
       devices: DeviceInfo[];
       notices: DeviceNotice[];
+      devicesReady: boolean;
+      galleryReady: boolean;
       selectedFileName?: string;
       selectedDeviceId?: string;
       capturingDeviceId?: string;
     }
-  | { type: "screenshots"; screenshots: WebviewScreenshot[] }
-  | { type: "devices"; devices: DeviceInfo[]; notices: DeviceNotice[]; selectedDeviceId?: string }
+  | { type: "screenshots"; screenshots: WebviewScreenshot[]; galleryReady: boolean }
+  | {
+      type: "devices";
+      devices: DeviceInfo[];
+      notices: DeviceNotice[];
+      devicesReady: boolean;
+      selectedDeviceId?: string;
+    }
   | { type: "selected"; fileName: string }
   | { type: "capturing"; deviceId?: string }
   | { type: "error"; message: string };

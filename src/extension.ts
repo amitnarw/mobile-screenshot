@@ -68,6 +68,10 @@ export function activate(context: vscode.ExtensionContext): void {
   let selectedFileName: string | undefined;
   let selectedDeviceId: string | undefined;
   let refreshingDevices = false;
+  // These stay false until the first phone check and first folder scan are
+  // done. The screen shows a loader until then, not an empty message.
+  let devicesReady = false;
+  let galleryReady = false;
 
   // Load the gallery from last time, then match it with the files on disk.
   const persisted = context.globalState.get<ScreenshotMeta[]>(GALLERY_STATE_KEY, []);
@@ -236,6 +240,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!selectedDeviceId || !devicesState.devices.some((d) => d.id === selectedDeviceId)) {
         selectedDeviceId = devicesState.devices.find((d) => d.state === "device")?.id;
       }
+      devicesReady = true;
       await broadcastDevices();
     } finally {
       refreshingDevices = false;
@@ -248,6 +253,7 @@ export function activate(context: vscode.ExtensionContext): void {
     if (selectedFileName && !captureService.findByFileName(selectedFileName)) {
       selectedFileName = captureService.listScreenshots()[0]?.fileName;
     }
+    galleryReady = true;
     persistGallery();
     await broadcastScreenshots();
   }
@@ -284,12 +290,10 @@ export function activate(context: vscode.ExtensionContext): void {
         selectedFileName = message.fileName;
         await broadcastSelected(message.fileName);
         return;
-      case "openInEditor": {
+      case "openInOsViewer": {
         const meta = captureService.findByFileName(message.fileName);
         if (meta) {
-          await vscode.window.showTextDocument(vscode.Uri.file(meta.filePath), {
-            preview: true,
-          });
+          await vscode.env.openExternal(vscode.Uri.file(meta.filePath));
         }
         return;
       }
@@ -337,6 +341,8 @@ export function activate(context: vscode.ExtensionContext): void {
     getScreenshots: toWebviewScreenshots,
     getDevices: () => devicesState.devices,
     getNotices: () => devicesState.notices,
+    getDevicesReady: () => devicesReady,
+    getGalleryReady: () => galleryReady,
     getCapturingDeviceId: () => capturingDeviceId,
     getSelectedFileName: () => selectedFileName,
     getSelectedDeviceId: () => selectedDeviceId,

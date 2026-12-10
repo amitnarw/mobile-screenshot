@@ -14,6 +14,8 @@ export interface WebviewHostDeps {
   getScreenshots: (webview: vscode.Webview) => Promise<WebviewScreenshot[]>;
   getDevices: () => DeviceInfo[];
   getNotices: () => DeviceNotice[];
+  getDevicesReady: () => boolean;
+  getGalleryReady: () => boolean;
   getCapturingDeviceId: () => string | undefined;
   getSelectedFileName: () => string | undefined;
   getSelectedDeviceId: () => string | undefined;
@@ -33,6 +35,7 @@ abstract class BaseGalleryWebview {
     const msg: HostToWebviewMessage = {
       type: "screenshots",
       screenshots: await this.deps.getScreenshots(webview),
+      galleryReady: this.deps.getGalleryReady(),
     };
     await webview.postMessage(msg);
   }
@@ -45,6 +48,7 @@ abstract class BaseGalleryWebview {
       type: "devices",
       devices: this.deps.getDevices(),
       notices: this.deps.getNotices(),
+      devicesReady: this.deps.getDevicesReady(),
       ...(this.deps.getSelectedDeviceId()
         ? { selectedDeviceId: this.deps.getSelectedDeviceId() }
         : {}),
@@ -95,6 +99,8 @@ abstract class BaseGalleryWebview {
         screenshots: await this.deps.getScreenshots(webview),
         devices: this.deps.getDevices(),
         notices: this.deps.getNotices(),
+        devicesReady: this.deps.getDevicesReady(),
+        galleryReady: this.deps.getGalleryReady(),
         ...(this.deps.getSelectedFileName()
           ? { selectedFileName: this.deps.getSelectedFileName() }
           : {}),

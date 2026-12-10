@@ -11,8 +11,9 @@ workspace folder, and you can look at it right inside VS Code.
   and it shows up. You do not need a refresh button.
 - Only one phone connected? It is picked for you. More than one?
   A short list lets you pick.
-- Click a photo to see it big, with buttons to open it, copy its
-  path, or delete it.
+- Click a photo to see it big. Buttons under the photo let you open
+  it in your computer photo app, copy its path, show it in the file
+  explorer, or delete it. Clicking the big photo also opens it.
 - Android phones work on Windows, Mac, and Linux. iPhones need a Mac.
 
 ## What you need

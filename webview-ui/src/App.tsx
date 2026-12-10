@@ -63,19 +63,6 @@ function stateWords(device: DeviceInfo): string {
   }
 }
 
-function platformWords(platform: string): string {
-  switch (platform) {
-    case "android":
-      return "Android";
-    case "ios-simulator":
-      return "iPhone simulator";
-    case "ios-device":
-      return "iPhone";
-    default:
-      return "Unknown phone";
-  }
-}
-
 export default function App() {
   const [mode, setMode] = useState<"sidebar" | "panel">("sidebar");
   const [screenshots, setScreenshots] = useState<WebviewScreenshot[]>([]);
@@ -85,16 +72,26 @@ export default function App() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>();
   const [capturingDeviceId, setCapturingDeviceId] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
+  // Until these are true, the screen shows loaders. Empty messages only
+  // appear once a real check or scan has finished.
+  const [ready, setReady] = useState(false);
+  const [devicesReady, setDevicesReady] = useState(false);
+  const [galleryReady, setGalleryReady] = useState(false);
+  const [checkingAgain, setCheckingAgain] = useState(false);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<HostToWebviewMessage>) => {
       const message = event.data;
       switch (message.type) {
         case "init":
+          setReady(true);
           setMode(message.mode);
           setScreenshots(message.screenshots);
+          setGalleryReady(message.galleryReady);
           setDevices(message.devices);
           setNotices(message.notices);
+          setDevicesReady(message.devicesReady);
+          setCheckingAgain(false);
           setSelectedFileName(message.selectedFileName ?? message.screenshots[0]?.fileName);
           if (message.selectedDeviceId) {
             setSelectedDeviceId(message.selectedDeviceId);
@@ -103,10 +100,13 @@ export default function App() {
           break;
         case "screenshots":
           setScreenshots(message.screenshots);
+          setGalleryReady(message.galleryReady);
           break;
         case "devices":
           setDevices(message.devices);
           setNotices(message.notices);
+          setDevicesReady(message.devicesReady);
+          setCheckingAgain(false);
           if (message.selectedDeviceId) {
             setSelectedDeviceId(message.selectedDeviceId);
           }
@@ -178,7 +178,12 @@ export default function App() {
           </select>
         </label>
       ) : null}
-      {usableDevices.length > 0 ? (
+      {!devicesReady ? (
+        <p className="loader-line">
+          <span className="spinner small" aria-hidden="true" />
+          <span>Looking for your phone...</span>
+        </p>
+      ) : usableDevices.length > 0 ? (
         <button
           type="button"
           className="primary capture-btn"
@@ -202,8 +207,15 @@ export default function App() {
             <li>Turn on USB debugging in the phone developer options.</li>
             <li>Tap Allow on the phone if it asks.</li>
           </ol>
-          <button type="button" onClick={() => post({ type: "refreshDevices" })}>
-            Check again
+          <button
+            type="button"
+            disabled={checkingAgain}
+            onClick={() => {
+              setCheckingAgain(true);
+              post({ type: "refreshDevices" });
+            }}
+          >
+            {checkingAgain ? "Checking..." : "Check again"}
           </button>
         </div>
       )}
@@ -236,6 +248,15 @@ export default function App() {
     </div>
   ) : null;
 
+  if (!ready) {
+    return (
+      <main className="app loader-screen">
+        <span className="spinner" aria-hidden="true" />
+        <p>Loading...</p>
+      </main>
+    );
+  }
+
   if (mode === "sidebar") {
     return (
       <main className="app sidebar">
@@ -244,10 +265,17 @@ export default function App() {
         {noticesArea}
         <h2 className="gallery-title">Screenshots</h2>
         {screenshots.length === 0 ? (
-          <div className="empty">
-            <p>No screenshots yet.</p>
-            <p className="muted">Press Take screenshot above and the photo will show up here.</p>
-          </div>
+          galleryReady ? (
+            <div className="empty">
+              <p>No screenshots yet.</p>
+              <p className="muted">Press Take screenshot above and the photo will show up here.</p>
+            </div>
+          ) : (
+            <p className="loader-line">
+              <span className="spinner small" aria-hidden="true" />
+              <span>Loading screenshots...</span>
+            </p>
+          )
         ) : (
           <div className="thumb-grid">
             {screenshots.map((shot) => (
@@ -264,7 +292,9 @@ export default function App() {
                 <img src={shot.webviewUri} alt={shot.fileName} />
                 <span className="thumb-name">{shot.fileName}</span>
                 <span className="thumb-meta">
-                  {shot.deviceName} · {formatTime(shot.capturedAt)}
+                  {shot.platform !== "unknown"
+                    ? `${shot.deviceName} · ${formatTime(shot.capturedAt)}`
+                    : formatTime(shot.capturedAt)}
                 </span>
               </button>
             ))}
@@ -282,53 +312,44 @@ export default function App() {
       </div>
       {errorBanner}
       {screenshots.length === 0 || !selected ? (
-        <div className="empty">
-          <p>No screenshots yet.</p>
-          <p className="muted">Connect a phone, then press Take screenshot.</p>
-          <button type="button" onClick={() => post({ type: "openOutputFolder" })}>
-            Open screenshots folder
-          </button>
-        </div>
+        galleryReady ? (
+          <div className="empty">
+            <p>No screenshots yet.</p>
+            <p className="muted">Connect a phone, then press Take screenshot.</p>
+            <button type="button" onClick={() => post({ type: "openOutputFolder" })}>
+              Open screenshots folder
+            </button>
+          </div>
+        ) : (
+          <p className="loader-line">
+            <span className="spinner small" aria-hidden="true" />
+            <span>Loading screenshots...</span>
+          </p>
+        )
       ) : (
         <>
-          <div className="panel-body">
+          <div className="preview">
             <div className="stage">
-              <img src={selected.webviewUri} alt={selected.fileName} />
+              <button
+                type="button"
+                className="stage-btn"
+                title="Open photo"
+                onClick={() => post({ type: "openInOsViewer", fileName: selected.fileName })}
+              >
+                <img src={selected.webviewUri} alt={selected.fileName} />
+              </button>
             </div>
-            <aside className="details">
-              <h2>{selected.fileName}</h2>
-              <dl>
-                <dt>Phone</dt>
-                <dd>
-                  {selected.deviceName}, {platformWords(selected.platform)}
-                </dd>
-                <dt>Taken at</dt>
-                <dd>{formatTime(selected.capturedAt)}</dd>
-                {selected.width && selected.height ? (
-                  <>
-                    <dt>Photo size</dt>
-                    <dd>
-                      {selected.width} × {selected.height} pixels
-                    </dd>
-                  </>
-                ) : null}
-                <dt>File size</dt>
-                <dd>{formatBytes(selected.sizeBytes)}</dd>
-                <dt>Saved at</dt>
-                <dd className="path">{selected.filePath}</dd>
-              </dl>
+            <div className="preview-bar">
+              <p className="preview-caption" title={selected.fileName}>
+                {formatTime(selected.capturedAt)} · {formatBytes(selected.sizeBytes)}
+              </p>
               <div className="actions">
                 <button
                   type="button"
-                  onClick={() => post({ type: "openInEditor", fileName: selected.fileName })}
+                  className="primary"
+                  onClick={() => post({ type: "openInOsViewer", fileName: selected.fileName })}
                 >
-                  Open in editor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => post({ type: "reveal", fileName: selected.fileName })}
-                >
-                  Show in Explorer
+                  Open photo
                 </button>
                 <button
                   type="button"
@@ -338,16 +359,19 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => post({ type: "reveal", fileName: selected.fileName })}
+                >
+                  Show in Explorer
+                </button>
+                <button
+                  type="button"
                   className="danger"
                   onClick={() => post({ type: "delete", fileName: selected.fileName })}
                 >
                   Delete
                 </button>
-                <button type="button" onClick={() => post({ type: "openOutputFolder" })}>
-                  Open folder
-                </button>
               </div>
-            </aside>
+            </div>
           </div>
           <section className="thumb-strip" aria-label="All screenshots">
             {screenshots.map((shot) => (

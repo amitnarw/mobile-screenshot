@@ -255,11 +255,54 @@ select {
   color: var(--vscode-descriptionForeground);
 }
 
+/* Loading */
+.loader-screen {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--vscode-widget-border, #5a5a5a);
+  border-top-color: var(--vscode-focusBorder);
+  animation: spin 0.9s linear infinite;
+}
+
+.spinner.small {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+.loader-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+}
+
 /* Editor panel */
-.panel-body {
+.preview {
   flex: 1;
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  gap: 10px;
   min-height: 0;
 }
 
@@ -273,54 +316,43 @@ select {
   overflow: hidden;
 }
 
+.stage-btn {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.stage-btn:hover:not(:disabled) {
+  background: transparent;
+}
+
 .stage img {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  display: block;
 }
 
-.details {
-  width: 260px;
-  flex-shrink: 0;
-  overflow-y: auto;
-}
-
-.details h2 {
-  font-size: 13px;
-  word-break: break-all;
-  margin: 4px 0 8px;
-}
-
-.details dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 10px;
-  margin: 0 0 12px;
-}
-
-.details dt {
-  color: var(--vscode-descriptionForeground);
-}
-
-.details dd {
-  margin: 0;
-  word-break: break-word;
-}
-
-.details .path {
-  font-family: var(--vscode-editor-font-family);
-  font-size: 11px;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.preview-bar {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-/* biome-ignore lint/style/noDescendingSpecificity: width-only helper after button rules. */
-.actions button {
-  width: 100%;
+.preview-caption {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .thumb-strip {
