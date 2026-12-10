@@ -1,47 +1,70 @@
-# Mobile Screenshot for VS Code
+# Mobile Screenshot
 
-Take a screenshot from a connected phone. The photo is saved in your
-workspace folder, and you can find all your photos in the sidebar.
+Take a screenshot from a connected phone and see it right in VS Code.
+The photo is saved in your workspace folder.
 
-## What it does
+![Sidebar with a connected phone and screenshot cards](docs/sidebar.png)
 
-- One screen in the sidebar. It shows your connected phone, a big
-  Take screenshot button, and your photos below.
+## Features
+
+- One screen in the sidebar: your phone at the top, a big Take
+  screenshot button, and your photos below.
 - It checks for phones by itself every few seconds. Plug a phone in
-  and it shows up. You do not need a refresh button.
-- Only one phone connected? It is picked for you. More than one?
-  Tap the phone card to pick another one.
+  and it shows up on its own.
+- More than one phone connected? Tap the phone card to pick another
+  one. The list has a Refresh devices row that checks again right
+  away.
 - Click a photo and it opens in your computer photo app. Every photo
-  also has its own icon buttons under it to open it, copy its path,
-  show it in the folder, or delete it. Hover an icon to see its name.
-- Android phones work on Windows, Mac, and Linux. iPhones need a Mac.
+  card also has icon buttons to open it, copy its path, show it in
+  the folder, or delete it. Hover an icon to see its name. Delete
+  always asks you to confirm first.
+- Photos adapt to the sidebar width. Drag the sidebar wider and
+  more photos fit in a row.
+- Photos that other tools drop into the screenshots folder show up
+  too, with no restart.
+- Android phones work on Windows, Mac, and Linux. iPhone capture
+  needs a Mac.
 
-## What you need
+![Phone picker list with the Refresh devices row](docs/dropdown.png)
 
-| Phone | What you need |
+## Requirements
+
+| You need | For what |
 | --- | --- |
-| Android, any computer | The Android platform tools (the adb program) installed. USB debugging turned on, phone unlocked. |
-| iPhone simulator | A Mac with Xcode, and a simulator that is turned on. |
-| Real iPhone | A Mac with Xcode 26.6 or newer, Developer Mode on, phone unlocked and trusted. |
+| VS Code 1.146 or newer | Running the extension |
+| Android phone | The [Android platform tools](https://developer.android.com/tools/releases/platform-tools) installed on your computer, USB debugging or wireless debugging turned on in the phone developer options, phone unlocked |
+| iPhone simulator | A Mac with Xcode, and a simulator that is turned on |
+| Real iPhone | A Mac with Xcode 26.6 or newer, Developer Mode on, phone unlocked and trusted |
 
 iPhone tools only exist on a Mac. On Windows or Linux the extension
-still works for Android, and it just says iPhone capture is off.
+still works for Android, and it shows a short note that iPhone
+capture is off.
 
-One thing to know: some apps block screenshots, like banking apps.
-Those photos come out black. That is a rule of the phone system,
-not a bug in this extension. A locked phone screen can do the same.
+## Getting started
 
-## How to use it
+1. Set up the phone. On Android, turn on developer options, then
+   turn on USB debugging or wireless debugging. On iPhone, turn on
+   Developer Mode.
+2. Connect the phone with a USB cable, or pair it over Wi-Fi for
+   Android wireless debugging. Tap Allow or Trust on the phone if
+   it asks.
+3. Open the Mobile Screenshot icon in the left bar of VS Code.
+4. Wait for the phone name to show at the top, then press
+   Take screenshot.
 
-1. Open the Mobile Screenshot icon in the left bar of VS Code.
-2. Plug in your phone with a USB cable. If it asks on the phone,
-   tap Allow.
-3. The phone name shows up at the top. Press Take screenshot.
-4. The photo is saved in the screenshots folder and shows up below
-   the button. Click it to open it in your photo app.
+## How to use
 
-If no phone shows up, the screen lists three steps to try. Screenshots
-that other tools drop into the folder also show up on their own.
+- **Pick a phone.** With one phone connected it is picked for you.
+  With more than one, tap the phone card and pick from the list.
+  Tap Refresh devices in the list any time you want a fresh check.
+- **Take a screenshot.** Press the big button. The photo is saved
+  in the screenshots folder, shows up below the button, and the
+  button is ready for the next shot right away.
+- **Open a photo.** Click the photo itself, or use the open icon on
+  its card. It opens in your computer photo app at full size.
+- **Copy path, Folder, Delete.** The other icons on each card copy
+  the file path, show the file in your file explorer, or delete the
+  photo after a confirmation popup.
 
 ## Settings
 
@@ -62,6 +85,35 @@ These three are for fixing unusual setups:
 - `mobileScreenshot.useDevicectlForIosDevices` turns real iPhone
   support on or off. It is on by default.
 
+## Troubleshooting
+
+**The phone does not show up.** Make sure the phone is unlocked and
+tap Allow or Trust on the phone if it asks. For a cable connection,
+try another cable or USB port. For wireless debugging, pair the
+phone again in the wireless debugging screen. Then tap Refresh
+devices in the phone list, or Check again if no phone is listed at
+all. If the extension cannot find adb, install the Android platform
+tools and set `mobileScreenshot.adbPath` to the full path of the
+adb program.
+
+**The photo comes out black.** Some apps block screenshots, like
+banking apps. That is a rule of the phone system, not a bug in this
+extension. A locked phone screen can do the same thing. Unlock the
+phone and take the screenshot again.
+
+**The photo is not in the list.** Check the `outputFolder` setting.
+Photos saved in that folder show up on their own.
+
+**iPhone capture is off on this computer.** That note is normal on
+Windows and Linux. iPhone screenshots need a Mac. Android still
+works on any computer.
+
+## Privacy
+
+Your photos stay on your computer. The extension does not upload
+anything, has no account, and does not track you. Files go only to
+the screenshots folder in your workspace.
+
 ## For developers
 
 The code is TypeScript for the extension and React for the screen
@@ -73,20 +125,14 @@ npm --prefix webview-ui install --ignore-workspaces
 npm run build        # check types, build the extension, build the screen
 npm test             # unit tests
 npm run lint         # style check
-npm run test:integration   # needs a VS Code download, takes a while
-npm run package      # makes mobile-screenshot-0.1.0.vsix
+npm run test:integration   # downloads VS Code, takes a while
+npm run package      # makes the .vsix file for the marketplace
 ```
 
 Press F5 in VS Code to try the extension in a test window. The unit
 tests use saved sample output from the phone tools, so they run
 with no phone connected.
 
-## Where things live
+## License
 
-```
-src/extension.ts              main setup: commands, view, folder watcher, settings
-src/devices/                  phone providers, the process runner, output parsers
-src/services/                 saving photos, file names, PNG checks
-src/views/                    the sidebar screen host
-webview-ui/                   the React screen in the sidebar
-```
+MIT. See the [LICENSE](LICENSE) file in this repo.
