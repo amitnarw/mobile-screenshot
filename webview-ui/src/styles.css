@@ -60,13 +60,13 @@ button.primary:hover:not(:disabled) {
 }
 
 button.danger {
-  background: transparent;
-  color: var(--vscode-errorForeground);
-  border: 1px solid var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+  background: #b91c1c;
+  color: #ffffff;
+  border: 1px solid transparent;
 }
 
 button.danger:hover:not(:disabled) {
-  background: var(--vscode-inputValidation-errorBackground);
+  background: #991b1b;
 }
 
 .app {
@@ -101,8 +101,8 @@ button.danger:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  min-height: 56px;
+  padding: 8px 10px;
+  min-height: 46px;
   text-align: left;
   justify-content: flex-start;
   background: var(--vscode-sideBar-background);
@@ -120,12 +120,12 @@ button.phone-trigger:hover:not(:disabled) {
 }
 
 .phone-icon {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 9px;
+  border-radius: 7px;
   background: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
 }
@@ -139,14 +139,14 @@ button.phone-trigger:hover:not(:disabled) {
 }
 
 .phone-title {
-  font-size: 14px;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .phone-sub {
-  font-size: 12px;
+  font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -211,10 +211,10 @@ button.phone-trigger:hover:not(:disabled) {
 
 .phone-option {
   width: 100%;
-  min-height: 48px;
+  min-height: 40px;
   justify-content: flex-start;
   text-align: left;
-  padding: 8px 10px;
+  padding: 6px 10px;
   background: transparent;
   border: none;
   border-radius: 7px;
@@ -327,13 +327,18 @@ button.phone-trigger:hover:not(:disabled) {
   margin: 0;
 }
 
+/* The Screenshots heading is a dim strip, unlike the plain Phone label,
+   and the extra top margin keeps the two sections clearly apart. */
 .gallery-title {
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--vscode-descriptionForeground);
-  margin: 4px 0 0;
+  margin-top: 14px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, #2d2d2d);
 }
 
 /* Sidebar gallery. The grid adds more columns as the sidebar gets
@@ -345,12 +350,16 @@ button.phone-trigger:hover:not(:disabled) {
   padding-bottom: 10px;
 }
 
+/* Each screenshot sits on a dim panel with padding inside. No border. */
 .thumb-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
   gap: 4px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--vscode-editorWidget-background, #2d2d2d);
 }
 
 .thumb-open {
@@ -391,8 +400,8 @@ button.phone-trigger:hover:not(:disabled) {
 
 /* biome-ignore lint/style/noDescendingSpecificity: square icon buttons after the base button rules. */
 .thumb-actions button {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   min-width: 0;
   min-height: 0;
   padding: 0;
