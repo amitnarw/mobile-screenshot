@@ -68,7 +68,7 @@ Biome (lint/format).
 
 ```bash
 npm install
-npm --prefix webview-ui install
+npm --prefix webview-ui install --ignore-workspaces
 npm run build        # type-check + host bundle + webview bundle
 npm test             # unit tests (Vitest)
 npm run lint         # Biome check
