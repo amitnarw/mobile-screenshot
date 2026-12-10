@@ -73,7 +73,7 @@ button.danger:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 4px;
+  padding: 12px 14px;
   height: 100vh;
   overflow-y: auto;
 }
@@ -336,14 +336,12 @@ button.phone-trigger:hover:not(:disabled) {
   margin: 4px 0 0;
 }
 
-/* Sidebar gallery. One photo per row. Photos run edge to edge, so the
-   grid pulls out past the screen padding. Text under each photo keeps
-   a small inset instead. */
+/* Sidebar gallery. The grid adds more columns as the sidebar gets
+   wider and drops them as it gets narrower. */
 .thumb-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  margin: 0 -4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
   padding-bottom: 10px;
 }
 
@@ -370,13 +368,11 @@ button.phone-trigger:hover:not(:disabled) {
   background: transparent;
 }
 
-/* Fixed height with cover fit keeps tall phone photos short in the
-   list. The full photo still opens in the photo app. */
+/* Each photo fills its grid cell width and keeps its real shape,
+   so the full photo shows with no cropping and no side bars. */
 .thumb-open img {
   width: 100%;
-  height: 260px;
-  object-fit: cover;
-  object-position: top center;
+  height: auto;
   display: block;
   border-radius: 8px;
 }
@@ -384,7 +380,7 @@ button.phone-trigger:hover:not(:disabled) {
 .thumb-actions {
   display: flex;
   gap: 6px;
-  margin: 4px 4px 0;
+  margin-top: 4px;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: square icon buttons after the base button rules. */
@@ -406,7 +402,6 @@ button.phone-trigger:hover:not(:disabled) {
 }
 
 .thumb-name {
-  margin: 0 4px;
   font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
@@ -415,7 +410,6 @@ button.phone-trigger:hover:not(:disabled) {
 }
 
 .thumb-meta {
-  margin: 0 4px;
   font-size: 11px;
   color: var(--vscode-descriptionForeground);
   white-space: nowrap;
