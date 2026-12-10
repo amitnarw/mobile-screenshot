@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DeviceInfo, HostToWebviewMessage, WebviewScreenshot } from "./types";
+import type { DeviceInfo, DeviceNotice, HostToWebviewMessage, WebviewScreenshot } from "./types";
 import { post } from "./vscode";
 
 function formatBytes(bytes: number): string {
@@ -34,10 +34,53 @@ function transportLabel(device: DeviceInfo): string {
   }
 }
 
+function connectionWords(device: DeviceInfo): string {
+  switch (device.transport) {
+    case "usb":
+    case "physical":
+      return "connected with a USB cable";
+    case "wifi":
+      return "connected over Wi-Fi";
+    case "emulator":
+      return "emulator on this computer";
+    case "simulator":
+      return "simulator on this computer";
+    default:
+      return "connected";
+  }
+}
+
+function stateWords(device: DeviceInfo): string {
+  switch (device.state) {
+    case "unauthorized":
+      return "Tap Allow on the phone to let this computer in.";
+    case "offline":
+      return "The phone is not responding. Unplug it and plug it back in.";
+    case "locked":
+      return "Unlock the phone first.";
+    default:
+      return "This computer cannot talk to the phone right now.";
+  }
+}
+
+function platformWords(platform: string): string {
+  switch (platform) {
+    case "android":
+      return "Android";
+    case "ios-simulator":
+      return "iPhone simulator";
+    case "ios-device":
+      return "iPhone";
+    default:
+      return "Unknown phone";
+  }
+}
+
 export default function App() {
   const [mode, setMode] = useState<"sidebar" | "panel">("sidebar");
   const [screenshots, setScreenshots] = useState<WebviewScreenshot[]>([]);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [notices, setNotices] = useState<DeviceNotice[]>([]);
   const [selectedFileName, setSelectedFileName] = useState<string | undefined>();
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | undefined>();
   const [capturingDeviceId, setCapturingDeviceId] = useState<string | undefined>();
@@ -51,6 +94,7 @@ export default function App() {
           setMode(message.mode);
           setScreenshots(message.screenshots);
           setDevices(message.devices);
+          setNotices(message.notices);
           setSelectedFileName(message.selectedFileName ?? message.screenshots[0]?.fileName);
           if (message.selectedDeviceId) {
             setSelectedDeviceId(message.selectedDeviceId);
@@ -62,6 +106,7 @@ export default function App() {
           break;
         case "devices":
           setDevices(message.devices);
+          setNotices(message.notices);
           if (message.selectedDeviceId) {
             setSelectedDeviceId(message.selectedDeviceId);
           }
@@ -83,6 +128,7 @@ export default function App() {
   }, []);
 
   const usableDevices = useMemo(() => devices.filter((d) => d.state === "device"), [devices]);
+  const blockedDevices = useMemo(() => devices.filter((d) => d.state !== "device"), [devices]);
 
   useEffect(() => {
     if (selectedDeviceId === undefined || !usableDevices.some((d) => d.id === selectedDeviceId)) {
@@ -103,48 +149,88 @@ export default function App() {
     }
   }, [selectedDeviceId]);
 
-  const captureControls = (
-    <div className="toolbar">
-      <select
-        aria-label="Device to capture from"
-        className="device-select"
-        value={selectedDeviceId ?? ""}
-        disabled={capturing || usableDevices.length === 0}
-        onChange={(e) => setSelectedDeviceId(e.target.value || undefined)}
-      >
-        {usableDevices.length === 0 ? (
-          <option value="">No capturable device</option>
-        ) : (
-          usableDevices.map((d) => (
-            <option key={`${d.platform}-${d.id}`} value={d.id}>
-              {d.name} — {transportLabel(d)}
-            </option>
-          ))
-        )}
-      </select>
-      <button
-        type="button"
-        className="primary"
-        disabled={!selectedDeviceId || capturing}
-        onClick={handleCapture}
-      >
-        {capturing ? "Capturing…" : "Capture"}
-      </button>
-      <button
-        type="button"
-        title="Refresh devices"
-        aria-label="Refresh devices"
-        onClick={() => post({ type: "refreshDevices" })}
-      >
-        ↻
-      </button>
+  const selectedDevice = usableDevices.find((d) => d.id === selectedDeviceId);
+
+  const deviceArea = (
+    <div className="device-box">
+      {usableDevices.length === 1 && selectedDevice ? (
+        <p className="phone-line">
+          <span className="status-dot" aria-hidden="true" />
+          <strong>{selectedDevice.name}</strong>
+          <span className="muted">{connectionWords(selectedDevice)}</span>
+        </p>
+      ) : null}
+      {usableDevices.length > 1 ? (
+        <label className="picker-label">
+          Phone
+          <select
+            aria-label="Pick a phone"
+            className="device-select"
+            value={selectedDeviceId ?? ""}
+            disabled={capturing}
+            onChange={(e) => setSelectedDeviceId(e.target.value || undefined)}
+          >
+            {usableDevices.map((d) => (
+              <option key={`${d.platform}-${d.id}`} value={d.id}>
+                {d.name}, {transportLabel(d)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {usableDevices.length > 0 ? (
+        <button
+          type="button"
+          className="primary capture-btn"
+          disabled={!selectedDeviceId || capturing}
+          onClick={handleCapture}
+        >
+          {capturing ? "Taking screenshot..." : "Take screenshot"}
+        </button>
+      ) : (
+        <div className="guide">
+          <p>
+            <strong>No phone found yet</strong>
+          </p>
+          {blockedDevices.map((d) => (
+            <p key={`${d.platform}-${d.id}`} className="blocked-line">
+              <strong>{d.name}.</strong> {stateWords(d)}
+            </p>
+          ))}
+          <ol className="steps">
+            <li>Plug your phone in with a USB cable.</li>
+            <li>Turn on USB debugging in the phone developer options.</li>
+            <li>Tap Allow on the phone if it asks.</li>
+          </ol>
+          <button type="button" onClick={() => post({ type: "refreshDevices" })}>
+            Check again
+          </button>
+        </div>
+      )}
     </div>
   );
+
+  const noticesArea =
+    notices.length > 0 ? (
+      <div className="notices">
+        {notices.map((notice) => (
+          <div className="notice" key={`${notice.label}-${notice.detail ?? ""}`}>
+            <p>{notice.label}</p>
+            {notice.detail ? <p className="muted">{notice.detail}</p> : null}
+            {notice.showAdbInstallButton ? (
+              <button type="button" onClick={() => post({ type: "openAdbInstallPage" })}>
+                Install Android tools
+              </button>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    ) : null;
 
   const errorBanner = error ? (
     <div className="error-banner" role="alert">
       <span>{error}</span>
-      <button type="button" aria-label="Dismiss error" onClick={() => setError(undefined)}>
+      <button type="button" aria-label="Close" onClick={() => setError(undefined)}>
         ×
       </button>
     </div>
@@ -153,15 +239,14 @@ export default function App() {
   if (mode === "sidebar") {
     return (
       <main className="app sidebar">
-        {captureControls}
+        {deviceArea}
         {errorBanner}
+        {noticesArea}
+        <h2 className="gallery-title">Screenshots</h2>
         {screenshots.length === 0 ? (
           <div className="empty">
             <p>No screenshots yet.</p>
-            <p className="muted">
-              Connect a device, press Capture, and the pulled PNG will appear here (saved into your
-              workspace screenshots folder).
-            </p>
+            <p className="muted">Press Take screenshot above and the photo will show up here.</p>
           </div>
         ) : (
           <div className="thumb-grid">
@@ -191,17 +276,17 @@ export default function App() {
 
   return (
     <main className="app panel">
-      {captureControls}
+      <div className="panel-top">
+        {deviceArea}
+        {noticesArea}
+      </div>
       {errorBanner}
       {screenshots.length === 0 || !selected ? (
         <div className="empty">
-          <p>No screenshots captured yet.</p>
-          <p className="muted">
-            Use Capture above after connecting a device. Captured PNGs are saved to the screenshots
-            folder configured in Settings.
-          </p>
+          <p>No screenshots yet.</p>
+          <p className="muted">Connect a phone, then press Take screenshot.</p>
           <button type="button" onClick={() => post({ type: "openOutputFolder" })}>
-            Open Screenshots Folder
+            Open screenshots folder
           </button>
         </div>
       ) : (
@@ -213,23 +298,23 @@ export default function App() {
             <aside className="details">
               <h2>{selected.fileName}</h2>
               <dl>
-                <dt>Device</dt>
+                <dt>Phone</dt>
                 <dd>
-                  {selected.deviceName} ({selected.platform})
+                  {selected.deviceName}, {platformWords(selected.platform)}
                 </dd>
-                <dt>Captured</dt>
+                <dt>Taken at</dt>
                 <dd>{formatTime(selected.capturedAt)}</dd>
                 {selected.width && selected.height ? (
                   <>
-                    <dt>Size</dt>
+                    <dt>Photo size</dt>
                     <dd>
-                      {selected.width} × {selected.height}px
+                      {selected.width} × {selected.height} pixels
                     </dd>
                   </>
                 ) : null}
                 <dt>File size</dt>
                 <dd>{formatBytes(selected.sizeBytes)}</dd>
-                <dt>Path</dt>
+                <dt>Saved at</dt>
                 <dd className="path">{selected.filePath}</dd>
               </dl>
               <div className="actions">
@@ -237,19 +322,19 @@ export default function App() {
                   type="button"
                   onClick={() => post({ type: "openInEditor", fileName: selected.fileName })}
                 >
-                  Open in Editor
+                  Open in editor
                 </button>
                 <button
                   type="button"
                   onClick={() => post({ type: "reveal", fileName: selected.fileName })}
                 >
-                  Reveal in Explorer
+                  Show in Explorer
                 </button>
                 <button
                   type="button"
                   onClick={() => post({ type: "copyPath", fileName: selected.fileName })}
                 >
-                  Copy Path
+                  Copy path
                 </button>
                 <button
                   type="button"
@@ -259,7 +344,7 @@ export default function App() {
                   Delete
                 </button>
                 <button type="button" onClick={() => post({ type: "openOutputFolder" })}>
-                  Open Folder
+                  Open folder
                 </button>
               </div>
             </aside>

@@ -35,6 +35,24 @@ export function parseAdbDevices(output: string): DeviceInfo[] {
   return devices;
 }
 
+/** Short label for how a device is connected, like USB or Wi-Fi. */
+export function transportLabel(device: DeviceInfo): string {
+  switch (device.transport) {
+    case "usb":
+      return "USB";
+    case "wifi":
+      return "Wi-Fi";
+    case "emulator":
+      return "Emulator";
+    case "simulator":
+      return "Simulator";
+    case "physical":
+      return "USB";
+    default:
+      return device.platform === "android" ? "Android" : "iOS";
+  }
+}
+
 /** Classify an adb serial by how the device is connected. */
 export function androidTransport(serial: string): DeviceTransport {
   if (serial.startsWith("emulator-")) {

@@ -1,7 +1,7 @@
 {
   "name": "mobile-screenshot",
   "displayName": "Mobile Screenshot",
-  "description": "Capture screenshots from connected Android and iOS devices and preview them inside VS Code.",
+  "description": "Take screenshots from a connected phone and see them in VS Code.",
   "version": "0.1.0",
   "publisher": "mobile-screenshot",
   "license": "MIT",
@@ -85,16 +85,10 @@
     "views": {
       "mobileScreenshot": [
         {
-          "id": "mobileScreenshot.devices",
-          "name": "Devices",
-          "icon": "$(device-mobile)",
-          "contextualTitle": "Devices"
-        },
-        {
           "id": "mobileScreenshot.screenshots",
-          "name": "Screenshots",
+          "name": "Mobile Screenshot",
           "type": "webview",
-          "contextualTitle": "Screenshots"
+          "contextualTitle": "Mobile Screenshot"
         }
       ]
     },
@@ -102,12 +96,12 @@
       "view/title": [
         {
           "command": "mobileScreenshot.refreshDevices",
-          "when": "view == mobileScreenshot.devices",
+          "when": "view == mobileScreenshot.screenshots",
           "group": "navigation"
         },
         {
           "command": "mobileScreenshot.captureScreenshot",
-          "when": "view == mobileScreenshot.devices",
+          "when": "view == mobileScreenshot.screenshots",
           "group": "navigation"
         },
         {
@@ -119,18 +113,6 @@
           "command": "mobileScreenshot.openOutputFolder",
           "when": "view == mobileScreenshot.screenshots",
           "group": "navigation"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "mobileScreenshot.captureScreenshot",
-          "when": "view == mobileScreenshot.devices && viewItem =~ /^mobileDevice\\..*\\.available$/",
-          "group": "inline"
-        },
-        {
-          "command": "mobileScreenshot.captureScreenshot",
-          "when": "view == mobileScreenshot.devices && viewItem =~ /^mobileDevice\\..*\\.available$/",
-          "group": "1_capture"
         }
       ],
       "commandPalette": [
@@ -155,33 +137,33 @@
     "configuration": {
       "title": "Mobile Screenshot",
       "properties": {
-        "mobileScreenshot.adbPath": {
-          "type": "string",
-          "default": "adb",
-          "description": "Path to the Android Debug Bridge (adb) executable. Leave as 'adb' to resolve it from PATH."
-        },
         "mobileScreenshot.outputFolder": {
           "type": "string",
           "default": "screenshots",
-          "description": "Folder where captured screenshots are saved. Relative paths are resolved inside the workspace; absolute paths are used as-is. When no folder is open, extension global storage is used."
+          "description": "Folder where screenshots are saved. A short name like 'screenshots' goes inside your workspace folder. You can also put a full path here."
         },
         "mobileScreenshot.filenamePattern": {
           "type": "string",
           "default": "{platform}-{device}-{timestamp}.png",
           "pattern": "^[^\\\\/:*?\"<>|]+$",
-          "description": "File name pattern for captures. Tokens: {platform}, {device}, {date}, {time}, {timestamp}. Must end in .png."
+          "description": "How screenshot files are named. You can use {platform}, {device}, {date}, {time}, and {timestamp}. The name must end in .png."
+        },
+        "mobileScreenshot.adbPath": {
+          "type": "string",
+          "default": "adb",
+          "description": "Advanced. The location of the adb program. Most people should leave this as 'adb'."
         },
         "mobileScreenshot.commandTimeoutSeconds": {
           "type": "number",
           "default": 20,
           "minimum": 5,
           "maximum": 120,
-          "description": "Timeout, in seconds, for a single device command (listing or capture)."
+          "description": "Advanced. How many seconds to wait for one phone command before giving up."
         },
         "mobileScreenshot.useDevicectlForIosDevices": {
           "type": "boolean",
           "default": true,
-          "description": "Use 'xcrun devicectl' (Xcode 26.6 or newer) for physical iOS devices. Disable to list only iOS simulators on macOS."
+          "description": "Advanced. Use xcrun devicectl for real iPhones. This needs Xcode 26.6 or newer on a Mac. Turn it off to only list iPhone simulators."
         }
       }
     }

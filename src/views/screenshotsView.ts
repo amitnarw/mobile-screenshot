@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import type { DeviceInfo } from "../devices/types";
 import {
+  type DeviceNotice,
   type HostToWebviewMessage,
   isWebviewMessage,
   type WebviewScreenshot,
@@ -12,6 +13,7 @@ export interface WebviewHostDeps {
   extensionUri: vscode.Uri;
   getScreenshots: (webview: vscode.Webview) => Promise<WebviewScreenshot[]>;
   getDevices: () => DeviceInfo[];
+  getNotices: () => DeviceNotice[];
   getCapturingDeviceId: () => string | undefined;
   getSelectedFileName: () => string | undefined;
   getSelectedDeviceId: () => string | undefined;
@@ -42,6 +44,7 @@ abstract class BaseGalleryWebview {
     const msg: HostToWebviewMessage = {
       type: "devices",
       devices: this.deps.getDevices(),
+      notices: this.deps.getNotices(),
       ...(this.deps.getSelectedDeviceId()
         ? { selectedDeviceId: this.deps.getSelectedDeviceId() }
         : {}),
@@ -91,6 +94,7 @@ abstract class BaseGalleryWebview {
         mode,
         screenshots: await this.deps.getScreenshots(webview),
         devices: this.deps.getDevices(),
+        notices: this.deps.getNotices(),
         ...(this.deps.getSelectedFileName()
           ? { selectedFileName: this.deps.getSelectedFileName() }
           : {}),
@@ -190,7 +194,7 @@ export class ScreenshotPanel extends BaseGalleryWebview {
     }
     const panel = vscode.window.createWebviewPanel(
       "mobileScreenshot.preview",
-      "Device Screenshots",
+      "Mobile Screenshot",
       vscode.ViewColumn.Beside,
       {
         enableScripts: true,

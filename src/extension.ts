@@ -4,15 +4,10 @@ import * as vscode from "vscode";
 import { AndroidProvider, errorMessage } from "./devices/androidProvider";
 import { NodeCommandRunner } from "./devices/commandRunner";
 import { IosProvider } from "./devices/iosProvider";
+import { transportLabel } from "./devices/parsers";
 import type { DeviceInfo, ProviderSettings, ScreenshotMeta } from "./devices/types";
 import { CaptureService } from "./services/captureService";
-import {
-  DevicesTreeProvider,
-  type DevicesTreeState,
-  DeviceTreeItem,
-  transportLabel,
-} from "./views/devicesTreeProvider";
-import type { WebviewScreenshot, WebviewToHostMessage } from "./views/messages";
+import type { DeviceNotice, WebviewScreenshot, WebviewToHostMessage } from "./views/messages";
 import {
   ScreenshotPanel,
   ScreenshotsViewProvider,
@@ -65,13 +60,16 @@ export function activate(context: vscode.ExtensionContext): void {
         .get<string>("filenamePattern", "{platform}-{device}-{timestamp}.png"),
   });
 
-  const devicesState: DevicesTreeState = { devices: [], notices: [] };
+  const devicesState: { devices: DeviceInfo[]; notices: DeviceNotice[] } = {
+    devices: [],
+    notices: [],
+  };
   let capturingDeviceId: string | undefined;
   let selectedFileName: string | undefined;
   let selectedDeviceId: string | undefined;
+  let refreshingDevices = false;
 
-  // Restore gallery metadata from the previous session, then reconcile
-  // with the files actually present in the output folder.
+  // Load the gallery from last time, then match it with the files on disk.
   const persisted = context.globalState.get<ScreenshotMeta[]>(GALLERY_STATE_KEY, []);
   if (persisted.length > 0) {
     captureService.setGallery(persisted);
@@ -81,28 +79,11 @@ export function activate(context: vscode.ExtensionContext): void {
     void context.globalState.update(GALLERY_STATE_KEY, captureService.listScreenshots());
   }
 
-  const treeProvider = new DevicesTreeProvider(() => devicesState);
-  const treeView = vscode.window.createTreeView("mobileScreenshot.devices", {
-    treeDataProvider: treeProvider,
-  });
-  context.subscriptions.push(treeView);
-  // Keep the gallery dropdown in sync with the device picked in the tree.
-  context.subscriptions.push(
-    treeView.onDidChangeSelection(async (event) => {
-      const item = event.selection[0];
-      if (item?.kind === "device") {
-        selectedDeviceId = item.device.id;
-        await broadcastDevices();
-      }
-    }),
-  );
-
   function localResourceRoots(): vscode.Uri[] {
     const roots: vscode.Uri[] = [
       vscode.Uri.joinPath(context.extensionUri, "media"),
       context.globalStorageUri,
-      // Explicitly allow the screenshots folder itself, even when it lives
-      // outside the workspace root (absolute outputFolder setting).
+      // Also allow the screenshots folder itself. It can sit outside the workspace.
       vscode.Uri.file(resolveOutputDirPath()),
     ];
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
@@ -111,10 +92,9 @@ export function activate(context: vscode.ExtensionContext): void {
     return roots;
   }
 
-  // Inline images as data URIs (cached by file stamp). This loads reliably
-  // in both the sidebar WebviewView and the editor panel regardless of
-  // resource-root differences between the two surfaces; very large files
-  // fall back to a webview URI.
+  // Images go to the webviews as data URIs, cached by file stamp. That loads
+  // the same way in the sidebar and in the big preview. Very large files
+  // fall back to a webview URI instead.
   const imageUriCache = new Map<string, { stamp: string; uri: string }>();
   const MAX_INLINE_IMAGE_BYTES = 4_000_000;
 
@@ -145,7 +125,7 @@ export function activate(context: vscode.ExtensionContext): void {
     );
   }
 
-  // Forward declarations; assigned below once the views exist.
+  // These two are set a bit further down, once the views exist.
   let sidebarView: ScreenshotsViewProvider;
   let panel: ScreenshotPanel;
 
@@ -178,7 +158,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const meta = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
-          title: `Capturing screenshot from ${device.name}…`,
+          title: `Taking a screenshot from ${device.name}...`,
           cancellable: false,
         },
         () => captureService.capture(device),
@@ -188,10 +168,10 @@ export function activate(context: vscode.ExtensionContext): void {
       await broadcastScreenshots();
       await broadcastSelected(meta.fileName);
       const action = await vscode.window.showInformationMessage(
-        `Saved screenshot ${meta.fileName}`,
-        "Open Preview",
+        `Saved ${meta.fileName}`,
+        "Show big photo",
       );
-      if (action === "Open Preview") {
+      if (action === "Show big photo") {
         await panel.show();
       }
       return meta;
@@ -206,35 +186,60 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }
 
+  function unavailableNotice(provider: (typeof providers)[number], reason?: string): DeviceNotice {
+    if (provider.platformLabel === "iOS" && process.platform !== "darwin") {
+      return {
+        label: "iPhone screenshots need a Mac",
+        detail: "This computer is not a Mac, so iPhone capture is off. Android still works here.",
+      };
+    }
+    if (
+      provider.platformLabel === "Android" &&
+      reason &&
+      /ENOENT|not recognized|not found|no such file/i.test(reason)
+    ) {
+      return {
+        label: "Android tools are not on this computer yet",
+        detail: "Install the Android platform tools, then come back here.",
+        showAdbInstallButton: true,
+      };
+    }
+    return {
+      label: `${provider.platformLabel} is not available right now`,
+      detail: reason,
+    };
+  }
+
   async function refreshDevices(): Promise<void> {
-    devicesState.devices = [];
-    devicesState.notices = [];
-    for (const provider of providers) {
-      const availability = await provider.isAvailable();
-      if (!availability.available) {
-        devicesState.notices.push({
-          label:
-            provider.platformLabel === "iOS" && process.platform !== "darwin"
-              ? "iOS not available here"
-              : `${provider.platformLabel} unavailable`,
-          detail: availability.reason,
-        });
-        continue;
-      }
-      try {
-        devicesState.devices.push(...(await provider.listDevices()));
-      } catch (err) {
-        devicesState.notices.push({
-          label: `${provider.platformLabel} unavailable`,
-          detail: errorMessage(err),
-        });
-      }
+    if (refreshingDevices) {
+      return;
     }
-    if (!selectedDeviceId || !devicesState.devices.some((d) => d.id === selectedDeviceId)) {
-      selectedDeviceId = devicesState.devices.find((d) => d.state === "device")?.id;
+    refreshingDevices = true;
+    try {
+      devicesState.devices = [];
+      devicesState.notices = [];
+      for (const provider of providers) {
+        const availability = await provider.isAvailable();
+        if (!availability.available) {
+          devicesState.notices.push(unavailableNotice(provider, availability.reason));
+          continue;
+        }
+        try {
+          devicesState.devices.push(...(await provider.listDevices()));
+        } catch (err) {
+          devicesState.notices.push({
+            label: `${provider.platformLabel} is not working right now`,
+            detail: errorMessage(err),
+          });
+        }
+      }
+      if (!selectedDeviceId || !devicesState.devices.some((d) => d.id === selectedDeviceId)) {
+        selectedDeviceId = devicesState.devices.find((d) => d.state === "device")?.id;
+      }
+      await broadcastDevices();
+    } finally {
+      refreshingDevices = false;
     }
-    treeProvider.refresh();
-    await broadcastDevices();
   }
 
   async function scanGallery(): Promise<void> {
@@ -258,7 +263,7 @@ export function activate(context: vscode.ExtensionContext): void {
       case "capture": {
         const device = devicesState.devices.find((d) => d.id === message.deviceId);
         if (!device) {
-          await broadcastError("That device is no longer connected. Refreshing the device list…");
+          await broadcastError("That phone is not connected anymore. Checking again...");
           await refreshDevices();
           return;
         }
@@ -299,7 +304,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const meta = captureService.findByFileName(message.fileName);
         if (meta) {
           await vscode.env.clipboard.writeText(meta.filePath);
-          void vscode.window.showInformationMessage(`Copied ${meta.filePath}`);
+          void vscode.window.showInformationMessage("Screenshot path copied.");
         }
         return;
       }
@@ -319,6 +324,9 @@ export function activate(context: vscode.ExtensionContext): void {
       case "openOutputFolder":
         await openOutputFolder();
         return;
+      case "openAdbInstallPage":
+        await vscode.env.openExternal(vscode.Uri.parse("https://developer.android.com/tools/adb"));
+        return;
       default:
         return;
     }
@@ -328,6 +336,7 @@ export function activate(context: vscode.ExtensionContext): void {
     extensionUri: context.extensionUri,
     getScreenshots: toWebviewScreenshots,
     getDevices: () => devicesState.devices,
+    getNotices: () => devicesState.notices,
     getCapturingDeviceId: () => capturingDeviceId,
     getSelectedFileName: () => selectedFileName,
     getSelectedDeviceId: () => selectedDeviceId,
@@ -361,9 +370,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   async function captureCommand(arg?: unknown): Promise<void> {
     let device: DeviceInfo | undefined;
-    if (arg instanceof DeviceTreeItem) {
-      device = arg.device;
-    } else if (typeof arg === "string") {
+    if (typeof arg === "string") {
       device = devicesState.devices.find((d) => d.id === arg);
     } else if (arg && typeof arg === "object" && "id" in arg && "platform" in arg) {
       device = arg as DeviceInfo;
@@ -375,7 +382,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const refreshed = devicesState.devices.filter((d) => d.state === "device");
         if (refreshed.length === 0) {
           void vscode.window.showWarningMessage(
-            "Mobile Screenshot: no capturable device found. Connect a device, unlock it, and refresh.",
+            "No phone found. Plug in your phone, turn on USB debugging, and unlock it.",
           );
           return;
         }
@@ -404,11 +411,11 @@ export function activate(context: vscode.ExtensionContext): void {
   async function pickDevice(devices: DeviceInfo[]): Promise<DeviceInfo | undefined> {
     const items = devices.map((d) => ({
       label: d.name,
-      description: `${transportLabel(d)} · ${d.state}`,
+      description: `${transportLabel(d)}, ready`,
       device: d,
     }));
     const picked = await vscode.window.showQuickPick(items, {
-      placeHolder: "Choose a device to capture",
+      placeHolder: "Pick a phone",
     });
     return picked?.device;
   }
@@ -460,7 +467,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  // Pick up screenshots pulled into the folder outside this extension.
+  // Notice screenshots that other tools drop into the folder.
   const watcher = vscode.workspace.createFileSystemWatcher("**/*.png");
   let scanTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleScan = (): void => {
@@ -474,6 +481,12 @@ export function activate(context: vscode.ExtensionContext): void {
   watcher.onDidCreate(scheduleScan);
   watcher.onDidDelete(scheduleScan);
   context.subscriptions.push(watcher);
+
+  // Check for phones again and again, so plugging one in is enough.
+  const devicePoller = setInterval(() => {
+    void refreshDevices();
+  }, 8000);
+  context.subscriptions.push({ dispose: () => clearInterval(devicePoller) });
 
   void (async () => {
     await scanGallery();

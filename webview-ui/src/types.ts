@@ -32,6 +32,12 @@ export interface WebviewScreenshot {
   sizeBytes: number;
 }
 
+export interface DeviceNotice {
+  label: string;
+  detail?: string;
+  showAdbInstallButton?: boolean;
+}
+
 export type WebviewToHostMessage =
   | { type: "ready" }
   | { type: "capture"; deviceId: string }
@@ -42,6 +48,7 @@ export type WebviewToHostMessage =
   | { type: "copyPath"; fileName: string }
   | { type: "delete"; fileName: string }
   | { type: "openOutputFolder" }
+  | { type: "openAdbInstallPage" }
   | { type: "selectScreenshot"; fileName: string };
 
 export type HostToWebviewMessage =
@@ -50,12 +57,13 @@ export type HostToWebviewMessage =
       mode: "sidebar" | "panel";
       screenshots: WebviewScreenshot[];
       devices: DeviceInfo[];
+      notices: DeviceNotice[];
       selectedFileName?: string;
       selectedDeviceId?: string;
       capturingDeviceId?: string;
     }
   | { type: "screenshots"; screenshots: WebviewScreenshot[] }
-  | { type: "devices"; devices: DeviceInfo[]; selectedDeviceId?: string }
+  | { type: "devices"; devices: DeviceInfo[]; notices: DeviceNotice[]; selectedDeviceId?: string }
   | { type: "selected"; fileName: string }
   | { type: "capturing"; deviceId?: string }
   | { type: "error"; message: string };

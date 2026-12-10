@@ -27,7 +27,7 @@ export interface CommandRunner {
     args: string[],
     opts?: { timeoutMs?: number; cwd?: string },
   ): Promise<CommandResult>;
-  /** Stream stdout bytes straight to a file (binary-safe on all platforms). */
+  /** Write stdout bytes to a file as they come in. Safe for photos on every system. */
   runToFile(
     file: string,
     args: string[],

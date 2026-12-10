@@ -1,6 +1,14 @@
 import type { DeviceInfo, ScreenshotMeta } from "../devices/types";
 
-/** Screenshot shape sent to webviews (image src is already a webview URI). */
+/** A short note shown under the device area, like the iPhone on Windows note. */
+export interface DeviceNotice {
+  label: string;
+  detail?: string;
+  /** True when the note should show a button that opens the adb install page. */
+  showAdbInstallButton?: boolean;
+}
+
+/** Screenshot shape sent to webviews. The image src is a data URI or a webview URI. */
 export interface WebviewScreenshot extends ScreenshotMeta {
   webviewUri: string;
 }
@@ -16,6 +24,7 @@ export type WebviewToHostMessage =
   | { type: "copyPath"; fileName: string }
   | { type: "delete"; fileName: string }
   | { type: "openOutputFolder" }
+  | { type: "openAdbInstallPage" }
   | { type: "selectScreenshot"; fileName: string };
 
 /** Messages from the extension host to the React webview. */
@@ -25,12 +34,13 @@ export type HostToWebviewMessage =
       mode: "sidebar" | "panel";
       screenshots: WebviewScreenshot[];
       devices: DeviceInfo[];
+      notices: DeviceNotice[];
       selectedFileName?: string;
       selectedDeviceId?: string;
       capturingDeviceId?: string;
     }
   | { type: "screenshots"; screenshots: WebviewScreenshot[] }
-  | { type: "devices"; devices: DeviceInfo[]; selectedDeviceId?: string }
+  | { type: "devices"; devices: DeviceInfo[]; notices: DeviceNotice[]; selectedDeviceId?: string }
   | { type: "selected"; fileName: string }
   | { type: "capturing"; deviceId?: string }
   | { type: "error"; message: string };

@@ -4,8 +4,8 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 
 /**
- * Load the Vite-built webview bundle (media/webview/index.html), rewrite its
- * asset references to webview URIs, attach an enforced CSP with a nonce.
+ * Load the Vite built webview page, point its files at webview URIs,
+ * and add a content security policy with a nonce.
  */
 export async function buildWebviewHtml(
   webview: vscode.Webview,
@@ -18,8 +18,8 @@ export async function buildWebviewHtml(
   } catch {
     return [
       "<!DOCTYPE html><html><body style='font-family:var(--vscode-font-family);padding:1rem'>",
-      "<p>Screenshot gallery UI is not built yet.</p>",
-      "<p>Run <code>npm install &amp;&amp; npm --prefix webview-ui install &amp;&amp; npm run build</code> in the extension folder, then reopen this view.</p>",
+      "<p>The screen for this extension is not built yet.</p>",
+      "<p>Open a terminal in the extension folder and run <code>npm install &amp;&amp; npm --prefix webview-ui install &amp;&amp; npm run build</code>, then open this view again.</p>",
       "</body></html>",
     ].join("");
   }
