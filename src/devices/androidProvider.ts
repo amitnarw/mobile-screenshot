@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import { isPngBuffer } from "../services/screenshotFiles";
 import { CommandError, type CommandRunner } from "./commandRunner";
-import { isValidAdbSerial, parseAdbDevices } from "./parsers";
+import { dedupeDevicesByPhysicalSerial, isValidAdbSerial, parseAdbDevices } from "./parsers";
 import type { DeviceInfo, DeviceProvider, ProviderAvailability, ProviderSettings } from "./types";
 
 export class AndroidProvider implements DeviceProvider {
@@ -48,27 +48,36 @@ export class AndroidProvider implements DeviceProvider {
       );
     }
     const devices = parseAdbDevices(res.stdout);
-    // Enrich usable devices with their marketing model name when the
-    // `devices -l` line did not already carry one.
+    // Enrich usable devices with their model name and hardware serial.
+    // The hardware serial lets us collapse the same phone appearing twice
+    // (once by IP, once by mDNS name) into a single list entry.
     for (const device of devices) {
-      if (device.state === "device" && !device.model) {
-        try {
-          const modelRes = await this.runner.run(
-            this.adbPath,
-            ["-s", device.id, "shell", "getprop", "ro.product.model"],
-            { timeoutMs: this.timeoutMs },
-          );
-          const model = modelRes.stdout.trim();
-          if (modelRes.exitCode === 0 && model.length > 0) {
-            device.name = model;
-            device.model = model;
-          }
-        } catch {
-          // Non-fatal: serial remains a usable label.
-        }
+      if (device.state !== "device") {
+        continue;
+      }
+      const model = await this.getProp(device.id, "ro.product.model");
+      if (model && !device.model) {
+        device.name = model;
+        device.model = model;
+      }
+      const serial = await this.getProp(device.id, "ro.serialno");
+      if (serial && serial !== "unknown") {
+        device.physicalSerial = serial;
       }
     }
-    return devices;
+    return dedupeDevicesByPhysicalSerial(devices);
+  }
+
+  private async getProp(serial: string, prop: string): Promise<string | undefined> {
+    try {
+      const res = await this.runner.run(this.adbPath, ["-s", serial, "shell", "getprop", prop], {
+        timeoutMs: this.timeoutMs,
+      });
+      const value = res.stdout.trim();
+      return res.exitCode === 0 && value.length > 0 ? value : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async capture(device: DeviceInfo, destinationPath: string): Promise<void> {

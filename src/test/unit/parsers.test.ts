@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  androidTransport,
+  dedupeDevicesByPhysicalSerial,
   isValidAdbSerial,
   isValidIosDeviceId,
   parseAdbDevices,
@@ -7,6 +9,7 @@ import {
   parseSimctlBooted,
   sanitizeFileComponent,
 } from "../../devices/parsers";
+import type { DeviceInfo } from "../../devices/types";
 
 describe("parseAdbDevices", () => {
   it("parses devices -l output including states and models", () => {
@@ -33,6 +36,46 @@ describe("parseAdbDevices", () => {
 
   it("returns empty for no devices", () => {
     expect(parseAdbDevices("List of devices attached\n")).toEqual([]);
+  });
+
+  it("classifies transports from the serial", () => {
+    expect(androidTransport("R58M123ABC")).toBe("usb");
+    expect(androidTransport("192.168.0.244:35675")).toBe("wifi");
+    expect(androidTransport("adb-0001535._adb-tls-connect._tcp")).toBe("wifi");
+    expect(androidTransport("emulator-5554")).toBe("emulator");
+  });
+});
+
+describe("dedupeDevicesByPhysicalSerial", () => {
+  const make = (over: Partial<DeviceInfo>): DeviceInfo => ({
+    id: "x",
+    name: "A024",
+    platform: "android",
+    state: "device",
+    ...over,
+  });
+
+  it("collapses one phone seen over Wi-Fi IP and mDNS, preferring USB/IP order", () => {
+    const wifiIp = make({
+      id: "192.168.0.244:35675",
+      transport: "wifi",
+      physicalSerial: "R58M123",
+    });
+    const mdns = make({
+      id: "adb-R58M123._adb-tls-connect._tcp",
+      transport: "wifi",
+      physicalSerial: "R58M123",
+    });
+    const usb = make({ id: "R58M123", transport: "usb", physicalSerial: "R58M123" });
+    const other = make({ id: "emulator-5554", transport: "emulator", name: "Emu" });
+
+    expect(dedupeDevicesByPhysicalSerial([wifiIp, mdns, other])).toEqual([wifiIp, other]);
+    expect(dedupeDevicesByPhysicalSerial([mdns, usb, other])).toEqual([usb, other]);
+  });
+
+  it("keeps distinct devices untouched", () => {
+    const list = [make({ id: "a" }), make({ id: "b" })];
+    expect(dedupeDevicesByPhysicalSerial(list)).toEqual(list);
   });
 });
 

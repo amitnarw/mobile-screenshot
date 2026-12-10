@@ -26,10 +26,11 @@ export type HostToWebviewMessage =
       screenshots: WebviewScreenshot[];
       devices: DeviceInfo[];
       selectedFileName?: string;
+      selectedDeviceId?: string;
       capturingDeviceId?: string;
     }
   | { type: "screenshots"; screenshots: WebviewScreenshot[] }
-  | { type: "devices"; devices: DeviceInfo[] }
+  | { type: "devices"; devices: DeviceInfo[]; selectedDeviceId?: string }
   | { type: "selected"; fileName: string }
   | { type: "capturing"; deviceId?: string }
   | { type: "error"; message: string };

@@ -1,4 +1,4 @@
-import type { DeviceInfo, DeviceState } from "./types";
+import type { DeviceInfo, DeviceState, DeviceTransport } from "./types";
 
 /** Parse `adb devices -l` output into device entries. */
 export function parseAdbDevices(output: string): DeviceInfo[] {
@@ -27,11 +27,53 @@ export function parseAdbDevices(output: string): DeviceInfo[] {
       name: model ?? serial,
       platform: "android",
       state,
+      transport: androidTransport(serial),
       ...(model ? { model } : {}),
       detail: line,
     });
   }
   return devices;
+}
+
+/** Classify an adb serial by how the device is connected. */
+export function androidTransport(serial: string): DeviceTransport {
+  if (serial.startsWith("emulator-")) {
+    return "emulator";
+  }
+  if (serial.includes("_adb-tls-connect") || /:\d+$/.test(serial)) {
+    return "wifi";
+  }
+  return "usb";
+}
+
+const TRANSPORT_RANK: Record<DeviceTransport, number> = {
+  usb: 0,
+  wifi: 1,
+  emulator: 2,
+  simulator: 3,
+  physical: 4,
+};
+
+/**
+ * Collapse entries that are the same physical device reached via two
+ * transports (e.g. an IP `192.168.1.5:5555` entry and its mDNS
+ * `adb-<serial>._adb-tls-connect._tcp` entry), preferring USB, then Wi-Fi.
+ */
+export function dedupeDevicesByPhysicalSerial(devices: DeviceInfo[]): DeviceInfo[] {
+  const byKey = new Map<string, DeviceInfo>();
+  for (const device of devices) {
+    const key = device.physicalSerial ?? device.id;
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, device);
+      continue;
+    }
+    const rank = (d: DeviceInfo) => TRANSPORT_RANK[d.transport ?? "usb"] ?? 99;
+    if (rank(device) < rank(existing)) {
+      byKey.set(key, device);
+    }
+  }
+  return [...byKey.values()];
 }
 
 function mapAdbState(token: string): DeviceState {
@@ -80,6 +122,7 @@ export function parseSimctlBooted(output: string): DeviceInfo[] {
         name: name ?? udid,
         platform: "ios-simulator",
         state: "device",
+        transport: "simulator",
         detail: runtime,
       });
     }
@@ -142,6 +185,7 @@ export function parseDevicectlDevices(jsonText: string): DeviceInfo[] {
         name,
         platform: "ios-device",
         state: "device",
+        transport: "physical",
         ...(productType ? { model: productType } : {}),
         ...(osVersion ? { detail: `iOS ${osVersion}` } : {}),
       });

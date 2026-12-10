@@ -1,5 +1,6 @@
 .vscode/**
 .vscode-test/**
+screenshots/**
 .nvmrc
 biome.json
 vitest.config.mts

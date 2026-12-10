@@ -1,9 +1,31 @@
 import * as vscode from "vscode";
 import type { DeviceInfo } from "../devices/types";
 
+export interface DeviceNotice {
+  label: string;
+  detail?: string;
+}
+
 export interface DevicesTreeState {
   devices: DeviceInfo[];
-  notices: string[];
+  notices: DeviceNotice[];
+}
+
+export function transportLabel(device: DeviceInfo): string {
+  switch (device.transport) {
+    case "usb":
+      return "USB";
+    case "wifi":
+      return "Wi-Fi";
+    case "emulator":
+      return "Emulator";
+    case "simulator":
+      return "Simulator";
+    case "physical":
+      return "USB";
+    default:
+      return device.platform === "android" ? "Android" : "iOS";
+  }
 }
 
 export class DeviceTreeItem extends vscode.TreeItem {
@@ -18,15 +40,18 @@ export class DeviceTreeItem extends vscode.TreeItem {
         : `mobileDevice.info`;
     super(device.name, vscode.TreeItemCollapsibleState.None);
     this.contextValue = contextValue;
-    this.description =
-      kind === "device"
-        ? `${device.id} · ${device.state}${device.detail && device.platform !== "android" ? ` · ${device.detail}` : ""}`
-        : undefined;
-    this.iconPath = new vscode.ThemeIcon(
-      device.platform === "ios-device" || device.platform === "ios-simulator"
-        ? "device-mobile"
-        : "device-mobile",
-    );
+    if (kind === "device") {
+      // Short, scannable row: model is the label; the full serial lives in
+      // the tooltip instead of overflowing the row.
+      this.description = `${transportLabel(device)} · ${device.state}`;
+      this.iconPath = new vscode.ThemeIcon("device-mobile");
+    } else if (kind === "notice") {
+      this.description = undefined;
+      this.iconPath = new vscode.ThemeIcon("info");
+    } else {
+      this.description = undefined;
+      this.iconPath = new vscode.ThemeIcon("info");
+    }
     const md = new vscode.MarkdownString();
     md.appendMarkdown(`**${device.name}**\n\n`);
     md.appendMarkdown(`- Platform: ${device.platform}\n`);
@@ -38,7 +63,10 @@ export class DeviceTreeItem extends vscode.TreeItem {
     if (device.detail) {
       md.appendMarkdown(`- Detail: ${device.detail}\n`);
     }
-    this.tooltip = md;
+    if (device.transport) {
+      md.appendMarkdown(`- Connection: ${transportLabel(device)}\n`);
+    }
+    this.tooltip = kind === "device" ? md : device.name;
   }
 }
 
@@ -67,17 +95,19 @@ export class DevicesTreeProvider implements vscode.TreeDataProvider<DeviceTreeIt
     const items: DeviceTreeItem[] = [];
 
     for (const notice of notices) {
-      items.push(
-        new DeviceTreeItem(
-          {
-            id: "notice",
-            name: notice,
-            platform: "android",
-            state: "unavailable",
-          },
-          "notice",
-        ),
+      const item = new DeviceTreeItem(
+        {
+          id: "notice",
+          name: notice.label,
+          platform: "android",
+          state: "unavailable",
+        },
+        "notice",
       );
+      if (notice.detail) {
+        item.tooltip = notice.detail;
+      }
+      items.push(item);
     }
     for (const device of devices) {
       items.push(new DeviceTreeItem(device, "device"));

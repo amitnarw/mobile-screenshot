@@ -7,6 +7,8 @@ export type DeviceState =
   | "unavailable"
   | "unknown";
 
+export type DeviceTransport = "usb" | "wifi" | "emulator" | "simulator" | "physical";
+
 export interface DeviceInfo {
   id: string;
   name: string;
@@ -14,6 +16,7 @@ export interface DeviceInfo {
   state: DeviceState;
   model?: string;
   detail?: string;
+  transport?: DeviceTransport;
 }
 
 export interface WebviewScreenshot {
@@ -48,10 +51,11 @@ export type HostToWebviewMessage =
       screenshots: WebviewScreenshot[];
       devices: DeviceInfo[];
       selectedFileName?: string;
+      selectedDeviceId?: string;
       capturingDeviceId?: string;
     }
   | { type: "screenshots"; screenshots: WebviewScreenshot[] }
-  | { type: "devices"; devices: DeviceInfo[] }
+  | { type: "devices"; devices: DeviceInfo[]; selectedDeviceId?: string }
   | { type: "selected"; fileName: string }
   | { type: "capturing"; deviceId?: string }
   | { type: "error"; message: string };

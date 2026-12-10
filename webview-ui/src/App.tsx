@@ -17,6 +17,23 @@ function formatTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
+function transportLabel(device: DeviceInfo): string {
+  switch (device.transport) {
+    case "usb":
+      return "USB";
+    case "wifi":
+      return "Wi-Fi";
+    case "emulator":
+      return "Emulator";
+    case "simulator":
+      return "Simulator";
+    case "physical":
+      return "USB";
+    default:
+      return device.platform === "android" ? "Android" : "iOS";
+  }
+}
+
 export default function App() {
   const [mode, setMode] = useState<"sidebar" | "panel">("sidebar");
   const [screenshots, setScreenshots] = useState<WebviewScreenshot[]>([]);
@@ -35,6 +52,9 @@ export default function App() {
           setScreenshots(message.screenshots);
           setDevices(message.devices);
           setSelectedFileName(message.selectedFileName ?? message.screenshots[0]?.fileName);
+          if (message.selectedDeviceId) {
+            setSelectedDeviceId(message.selectedDeviceId);
+          }
           setCapturingDeviceId(message.capturingDeviceId);
           break;
         case "screenshots":
@@ -42,6 +62,9 @@ export default function App() {
           break;
         case "devices":
           setDevices(message.devices);
+          if (message.selectedDeviceId) {
+            setSelectedDeviceId(message.selectedDeviceId);
+          }
           break;
         case "selected":
           setSelectedFileName(message.fileName);
@@ -94,7 +117,7 @@ export default function App() {
         ) : (
           usableDevices.map((d) => (
             <option key={`${d.platform}-${d.id}`} value={d.id}>
-              {d.name} ({d.platform})
+              {d.name} — {transportLabel(d)}
             </option>
           ))
         )}
@@ -153,7 +176,7 @@ export default function App() {
                   post({ type: "openPanel", fileName: shot.fileName });
                 }}
               >
-                <img src={shot.webviewUri} alt={shot.fileName} loading="lazy" />
+                <img src={shot.webviewUri} alt={shot.fileName} />
                 <span className="thumb-name">{shot.fileName}</span>
                 <span className="thumb-meta">
                   {shot.deviceName} · {formatTime(shot.capturedAt)}
@@ -255,7 +278,7 @@ export default function App() {
                   post({ type: "selectScreenshot", fileName: shot.fileName });
                 }}
               >
-                <img src={shot.webviewUri} alt="" loading="lazy" />
+                <img src={shot.webviewUri} alt="" />
               </button>
             ))}
           </section>

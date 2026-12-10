@@ -10,6 +10,7 @@ import {
   DevicesTreeProvider,
   type DevicesTreeState,
   DeviceTreeItem,
+  transportLabel,
 } from "./views/devicesTreeProvider";
 import type { WebviewScreenshot, WebviewToHostMessage } from "./views/messages";
 import {
@@ -37,7 +38,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const iosProvider = new IosProvider(runner, settings);
   const providers = [androidProvider, iosProvider];
 
-  async function resolveOutputDir(): Promise<string> {
+  function resolveOutputDirPath(): string {
     const cfg = vscode.workspace.getConfiguration("mobileScreenshot");
     const configured = cfg.get<string>("outputFolder", "screenshots");
     if (path.isAbsolute(configured)) {
@@ -48,6 +49,10 @@ export function activate(context: vscode.ExtensionContext): void {
       return path.join(workspace.uri.fsPath, configured);
     }
     return path.join(context.globalStorageUri.fsPath, "screenshots");
+  }
+
+  async function resolveOutputDir(): Promise<string> {
+    return resolveOutputDirPath();
   }
 
   const captureService = new CaptureService({
@@ -63,6 +68,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const devicesState: DevicesTreeState = { devices: [], notices: [] };
   let capturingDeviceId: string | undefined;
   let selectedFileName: string | undefined;
+  let selectedDeviceId: string | undefined;
 
   // Restore gallery metadata from the previous session, then reconcile
   // with the files actually present in the output folder.
@@ -76,14 +82,28 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   const treeProvider = new DevicesTreeProvider(() => devicesState);
+  const treeView = vscode.window.createTreeView("mobileScreenshot.devices", {
+    treeDataProvider: treeProvider,
+  });
+  context.subscriptions.push(treeView);
+  // Keep the gallery dropdown in sync with the device picked in the tree.
   context.subscriptions.push(
-    vscode.window.registerTreeDataProvider("mobileScreenshot.devices", treeProvider),
+    treeView.onDidChangeSelection(async (event) => {
+      const item = event.selection[0];
+      if (item?.kind === "device") {
+        selectedDeviceId = item.device.id;
+        await broadcastDevices();
+      }
+    }),
   );
 
   function localResourceRoots(): vscode.Uri[] {
     const roots: vscode.Uri[] = [
       vscode.Uri.joinPath(context.extensionUri, "media"),
       context.globalStorageUri,
+      // Explicitly allow the screenshots folder itself, even when it lives
+      // outside the workspace root (absolute outputFolder setting).
+      vscode.Uri.file(resolveOutputDirPath()),
     ];
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
       roots.push(folder.uri);
@@ -91,11 +111,38 @@ export function activate(context: vscode.ExtensionContext): void {
     return roots;
   }
 
-  function toWebviewScreenshots(webview: vscode.Webview): WebviewScreenshot[] {
-    return captureService.listScreenshots().map((meta) => ({
-      ...meta,
-      webviewUri: webview.asWebviewUri(vscode.Uri.file(meta.filePath)).toString(),
-    }));
+  // Inline images as data URIs (cached by file stamp). This loads reliably
+  // in both the sidebar WebviewView and the editor panel regardless of
+  // resource-root differences between the two surfaces; very large files
+  // fall back to a webview URI.
+  const imageUriCache = new Map<string, { stamp: string; uri: string }>();
+  const MAX_INLINE_IMAGE_BYTES = 4_000_000;
+
+  async function toWebviewScreenshots(webview: vscode.Webview): Promise<WebviewScreenshot[]> {
+    return Promise.all(
+      captureService.listScreenshots().map(async (meta) => {
+        const fallback = (): string =>
+          webview.asWebviewUri(vscode.Uri.file(meta.filePath)).toString();
+        try {
+          const stat = await fs.stat(meta.filePath);
+          const stamp = `${stat.mtimeMs}-${stat.size}`;
+          const cached = imageUriCache.get(meta.filePath);
+          if (cached?.stamp === stamp) {
+            return { ...meta, webviewUri: cached.uri };
+          }
+          if (!stat.isFile() || stat.size > MAX_INLINE_IMAGE_BYTES) {
+            return { ...meta, webviewUri: fallback() };
+          }
+          const bytes = await fs.readFile(meta.filePath);
+          const mime = /\.jpe?g$/i.test(meta.filePath) ? "image/jpeg" : "image/png";
+          const uri = `data:${mime};base64,${bytes.toString("base64")}`;
+          imageUriCache.set(meta.filePath, { stamp, uri });
+          return { ...meta, webviewUri: uri };
+        } catch {
+          return { ...meta, webviewUri: fallback() };
+        }
+      }),
+    );
   }
 
   // Forward declarations; assigned below once the views exist.
@@ -124,6 +171,7 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function runCapture(device: DeviceInfo): Promise<ScreenshotMeta | undefined> {
+    selectedDeviceId = device.id;
     capturingDeviceId = device.id;
     await broadcastCapturing();
     try {
@@ -164,16 +212,26 @@ export function activate(context: vscode.ExtensionContext): void {
     for (const provider of providers) {
       const availability = await provider.isAvailable();
       if (!availability.available) {
-        devicesState.notices.push(
-          `${provider.platformLabel}: ${availability.reason ?? "unavailable"}`,
-        );
+        devicesState.notices.push({
+          label:
+            provider.platformLabel === "iOS" && process.platform !== "darwin"
+              ? "iOS not available here"
+              : `${provider.platformLabel} unavailable`,
+          detail: availability.reason,
+        });
         continue;
       }
       try {
         devicesState.devices.push(...(await provider.listDevices()));
       } catch (err) {
-        devicesState.notices.push(`${provider.platformLabel}: ${errorMessage(err)}`);
+        devicesState.notices.push({
+          label: `${provider.platformLabel} unavailable`,
+          detail: errorMessage(err),
+        });
       }
+    }
+    if (!selectedDeviceId || !devicesState.devices.some((d) => d.id === selectedDeviceId)) {
+      selectedDeviceId = devicesState.devices.find((d) => d.state === "device")?.id;
     }
     treeProvider.refresh();
     await broadcastDevices();
@@ -249,6 +307,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const meta = captureService.findByFileName(message.fileName);
         if (meta) {
           await captureService.deleteScreenshot(meta);
+          imageUriCache.delete(meta.filePath);
           if (selectedFileName === meta.fileName) {
             selectedFileName = captureService.listScreenshots()[0]?.fileName;
           }
@@ -271,6 +330,7 @@ export function activate(context: vscode.ExtensionContext): void {
     getDevices: () => devicesState.devices,
     getCapturingDeviceId: () => capturingDeviceId,
     getSelectedFileName: () => selectedFileName,
+    getSelectedDeviceId: () => selectedDeviceId,
     localResourceRoots,
     onMessage: handleWebviewMessage,
   };
@@ -337,13 +397,14 @@ export function activate(context: vscode.ExtensionContext): void {
         device = picked;
       }
     }
+    selectedDeviceId = device.id;
     await runCapture(device);
   }
 
   async function pickDevice(devices: DeviceInfo[]): Promise<DeviceInfo | undefined> {
     const items = devices.map((d) => ({
       label: d.name,
-      description: `${d.platform} · ${d.id}`,
+      description: `${transportLabel(d)} · ${d.state}`,
       device: d,
     }));
     const picked = await vscode.window.showQuickPick(items, {

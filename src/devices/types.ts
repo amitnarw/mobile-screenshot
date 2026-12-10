@@ -8,6 +8,8 @@ export type DeviceState =
   | "unavailable"
   | "unknown";
 
+export type DeviceTransport = "usb" | "wifi" | "emulator" | "simulator" | "physical";
+
 export interface DeviceInfo {
   /** adb serial (Android) or UDID/identifier (iOS). */
   id: string;
@@ -16,6 +18,10 @@ export interface DeviceInfo {
   state: DeviceState;
   model?: string;
   detail?: string;
+  /** How this device is reached (USB cable, Wi-Fi, emulator…). */
+  transport?: DeviceTransport;
+  /** Hardware serial, used to dedupe the same device seen via two transports. */
+  physicalSerial?: string;
 }
 
 export interface ProviderAvailability {
