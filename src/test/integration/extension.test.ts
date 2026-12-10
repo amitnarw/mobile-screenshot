@@ -11,7 +11,6 @@ suite("Mobile Screenshot extension", () => {
     for (const id of [
       "mobileScreenshot.refreshDevices",
       "mobileScreenshot.captureScreenshot",
-      "mobileScreenshot.showGalleryPanel",
       "mobileScreenshot.openOutputFolder",
     ]) {
       assert.ok(commands.includes(id), `command ${id} should be registered`);

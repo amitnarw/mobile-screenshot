@@ -37,12 +37,6 @@
         "icon": "$(camera)"
       },
       {
-        "command": "mobileScreenshot.showGalleryPanel",
-        "title": "Open Gallery Panel",
-        "category": "Mobile Screenshot",
-        "icon": "$(layout-panel)"
-      },
-      {
         "command": "mobileScreenshot.openOutputFolder",
         "title": "Open Screenshots Folder",
         "category": "Mobile Screenshot",
@@ -101,11 +95,6 @@
         },
         {
           "command": "mobileScreenshot.captureScreenshot",
-          "when": "view == mobileScreenshot.screenshots",
-          "group": "navigation"
-        },
-        {
-          "command": "mobileScreenshot.showGalleryPanel",
           "when": "view == mobileScreenshot.screenshots",
           "group": "navigation"
         },

@@ -4,15 +4,11 @@ import * as vscode from "vscode";
 import { AndroidProvider, errorMessage } from "./devices/androidProvider";
 import { NodeCommandRunner } from "./devices/commandRunner";
 import { IosProvider } from "./devices/iosProvider";
-import { transportLabel } from "./devices/parsers";
+import { deviceDisplayName, transportLabel } from "./devices/parsers";
 import type { DeviceInfo, ProviderSettings, ScreenshotMeta } from "./devices/types";
 import { CaptureService } from "./services/captureService";
 import type { DeviceNotice, WebviewScreenshot, WebviewToHostMessage } from "./views/messages";
-import {
-  ScreenshotPanel,
-  ScreenshotsViewProvider,
-  type WebviewHostDeps,
-} from "./views/screenshotsView";
+import { ScreenshotsViewProvider, type WebviewHostDeps } from "./views/screenshotsView";
 
 const GALLERY_STATE_KEY = "mobileScreenshot.gallery";
 
@@ -96,9 +92,8 @@ export function activate(context: vscode.ExtensionContext): void {
     return roots;
   }
 
-  // Images go to the webviews as data URIs, cached by file stamp. That loads
-  // the same way in the sidebar and in the big preview. Very large files
-  // fall back to a webview URI instead.
+  // Images go to the sidebar as data URIs, cached by file stamp. Very large
+  // files fall back to a webview URI instead.
   const imageUriCache = new Map<string, { stamp: string; uri: string }>();
   const MAX_INLINE_IMAGE_BYTES = 4_000_000;
 
@@ -129,29 +124,23 @@ export function activate(context: vscode.ExtensionContext): void {
     );
   }
 
-  // These two are set a bit further down, once the views exist.
+  // Set a bit further down, once the sidebar view exists.
   let sidebarView: ScreenshotsViewProvider;
-  let panel: ScreenshotPanel;
 
   async function broadcastScreenshots(): Promise<void> {
     await sidebarView?.refreshScreenshots();
-    await panel?.refreshScreenshots();
   }
   async function broadcastDevices(): Promise<void> {
     await sidebarView?.refreshDevices();
-    await panel?.refreshDevices();
   }
   async function broadcastCapturing(): Promise<void> {
     await sidebarView?.refreshCapturing();
-    await panel?.refreshCapturing();
   }
   async function broadcastSelected(fileName: string): Promise<void> {
     await sidebarView?.refreshSelected(fileName);
-    await panel?.refreshSelected(fileName);
   }
   async function broadcastError(message: string): Promise<void> {
     await sidebarView?.showError(message);
-    await panel?.showError(message);
   }
 
   async function runCapture(device: DeviceInfo): Promise<ScreenshotMeta | undefined> {
@@ -162,7 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const meta = await vscode.window.withProgress(
         {
           location: vscode.ProgressLocation.Notification,
-          title: `Taking a screenshot from ${device.name}...`,
+          title: `Taking a screenshot from ${deviceDisplayName(device)}...`,
           cancellable: false,
         },
         () => captureService.capture(device),
@@ -173,10 +162,10 @@ export function activate(context: vscode.ExtensionContext): void {
       await broadcastSelected(meta.fileName);
       const action = await vscode.window.showInformationMessage(
         `Saved ${meta.fileName}`,
-        "Show big photo",
+        "Open photo",
       );
-      if (action === "Show big photo") {
-        await panel.show();
+      if (action === "Open photo") {
+        await vscode.env.openExternal(vscode.Uri.file(meta.filePath));
       }
       return meta;
     } catch (err) {
@@ -279,12 +268,8 @@ export function activate(context: vscode.ExtensionContext): void {
       case "refreshDevices":
         await refreshDevices();
         return;
-      case "openPanel":
-        if (message.fileName) {
-          selectedFileName = message.fileName;
-          await broadcastSelected(message.fileName);
-        }
-        await panel.show();
+      case "selectDevice":
+        selectedDeviceId = message.deviceId;
         return;
       case "selectScreenshot":
         selectedFileName = message.fileName;
@@ -293,6 +278,8 @@ export function activate(context: vscode.ExtensionContext): void {
       case "openInOsViewer": {
         const meta = captureService.findByFileName(message.fileName);
         if (meta) {
+          selectedFileName = meta.fileName;
+          await broadcastSelected(meta.fileName);
           await vscode.env.openExternal(vscode.Uri.file(meta.filePath));
         }
         return;
@@ -350,7 +337,6 @@ export function activate(context: vscode.ExtensionContext): void {
     onMessage: handleWebviewMessage,
   };
   sidebarView = new ScreenshotsViewProvider(webviewDeps);
-  panel = new ScreenshotPanel(webviewDeps);
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider("mobileScreenshot.screenshots", sidebarView, {
@@ -416,7 +402,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   async function pickDevice(devices: DeviceInfo[]): Promise<DeviceInfo | undefined> {
     const items = devices.map((d) => ({
-      label: d.name,
+      label: deviceDisplayName(d),
       description: `${transportLabel(d)}, ready`,
       device: d,
     }));
@@ -429,16 +415,13 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand("mobileScreenshot.refreshDevices", refreshDevices),
     vscode.commands.registerCommand("mobileScreenshot.captureScreenshot", captureCommand),
-    vscode.commands.registerCommand("mobileScreenshot.showGalleryPanel", async () => {
-      await panel.show();
-    }),
     vscode.commands.registerCommand("mobileScreenshot.openOutputFolder", openOutputFolder),
     vscode.commands.registerCommand("mobileScreenshot.openScreenshot", async (arg?: unknown) => {
       const meta = resolveMetaArg(arg);
       if (meta) {
         selectedFileName = meta.fileName;
         await broadcastSelected(meta.fileName);
-        await panel.show();
+        await vscode.env.openExternal(vscode.Uri.file(meta.filePath));
       }
     }),
     vscode.commands.registerCommand("mobileScreenshot.revealScreenshot", async (arg?: unknown) => {

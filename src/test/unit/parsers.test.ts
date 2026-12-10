@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   androidTransport,
   dedupeDevicesByPhysicalSerial,
+  deviceDisplayName,
   isValidAdbSerial,
   isValidIosDeviceId,
   parseAdbDevices,
@@ -76,6 +77,23 @@ describe("dedupeDevicesByPhysicalSerial", () => {
   it("keeps distinct devices untouched", () => {
     const list = [make({ id: "a" }), make({ id: "b" })];
     expect(dedupeDevicesByPhysicalSerial(list)).toEqual(list);
+  });
+});
+
+describe("deviceDisplayName", () => {
+  it("labels emulators with the model in brackets and leaves phones alone", () => {
+    const base: DeviceInfo = {
+      id: "emulator-5554",
+      name: "sdk gphone64 x86 64",
+      platform: "android",
+      state: "device",
+      transport: "emulator",
+      model: "sdk gphone64 x86 64",
+    };
+    expect(deviceDisplayName(base)).toBe("Emulator (sdk gphone64 x86 64)");
+    expect(deviceDisplayName({ ...base, name: "A024", transport: "wifi", model: undefined })).toBe(
+      "A024",
+    );
   });
 });
 

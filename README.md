@@ -1,7 +1,7 @@
 # Mobile Screenshot for VS Code
 
 Take a screenshot from a connected phone. The photo is saved in your
-workspace folder, and you can look at it right inside VS Code.
+workspace folder, and you can find all your photos in the sidebar.
 
 ## What it does
 
@@ -10,10 +10,10 @@ workspace folder, and you can look at it right inside VS Code.
 - It checks for phones by itself every few seconds. Plug a phone in
   and it shows up. You do not need a refresh button.
 - Only one phone connected? It is picked for you. More than one?
-  A short list lets you pick.
-- Click a photo to see it big. Buttons under the photo let you open
-  it in your computer photo app, copy its path, show it in the file
-  explorer, or delete it. Clicking the big photo also opens it.
+  Tap the phone card to pick another one.
+- Click a photo and it opens in your computer photo app. The bar
+  above the photos acts on the selected photo. It can open the photo,
+  copy its path, show it in the folder, or delete it.
 - Android phones work on Windows, Mac, and Linux. iPhones need a Mac.
 
 ## What you need
@@ -38,7 +38,7 @@ not a bug in this extension. A locked phone screen can do the same.
    tap Allow.
 3. The phone name shows up at the top. Press Take screenshot.
 4. The photo is saved in the screenshots folder and shows up below
-   the button. Click it to see it big.
+   the button. Click it to open it in your photo app.
 
 If no phone shows up, the screen lists three steps to try. Screenshots
 that other tools drop into the folder also show up on their own.
@@ -87,6 +87,6 @@ with no phone connected.
 src/extension.ts              main setup: commands, view, folder watcher, settings
 src/devices/                  phone providers, the process runner, output parsers
 src/services/                 saving photos, file names, PNG checks
-src/views/                    the sidebar screen host and the big photo panel
-webview-ui/                   the React screen used in the sidebar and the panel
+src/views/                    the sidebar screen host
+webview-ui/                   the React screen in the sidebar
 ```

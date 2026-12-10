@@ -17,23 +17,6 @@ function formatTime(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
 }
 
-function transportLabel(device: DeviceInfo): string {
-  switch (device.transport) {
-    case "usb":
-      return "USB";
-    case "wifi":
-      return "Wi-Fi";
-    case "emulator":
-      return "Emulator";
-    case "simulator":
-      return "Simulator";
-    case "physical":
-      return "USB";
-    default:
-      return device.platform === "android" ? "Android" : "iOS";
-  }
-}
-
 function connectionWords(device: DeviceInfo): string {
   switch (device.transport) {
     case "usb":
@@ -42,9 +25,8 @@ function connectionWords(device: DeviceInfo): string {
     case "wifi":
       return "connected over Wi-Fi";
     case "emulator":
-      return "emulator on this computer";
     case "simulator":
-      return "simulator on this computer";
+      return "on this computer";
     default:
       return "connected";
   }
@@ -63,8 +45,104 @@ function stateWords(device: DeviceInfo): string {
   }
 }
 
+// Emulators show as Emulator, with the model name in brackets next to it.
+function deviceTitle(device: DeviceInfo): string {
+  return device.transport === "emulator" ? "Emulator" : device.name;
+}
+
+function deviceBracket(device: DeviceInfo): string | undefined {
+  if (device.transport !== "emulator") {
+    return undefined;
+  }
+  const detail = device.model ?? device.name;
+  return detail && detail !== "Emulator" ? detail : undefined;
+}
+
+function screenshotDeviceLabel(shot: WebviewScreenshot): string | undefined {
+  if (shot.platform === "unknown" || !shot.deviceName || shot.deviceName === shot.fileName) {
+    return undefined;
+  }
+  if (shot.deviceId.startsWith("emulator-") || /^sdk\s/i.test(shot.deviceName)) {
+    return shot.deviceName === "Emulator" ? "Emulator" : `Emulator (${shot.deviceName})`;
+  }
+  return shot.deviceName;
+}
+
+function PhoneIcon() {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="7" y="2.5" width="10" height="19" rx="2" />
+      <line x1="10.5" y1="18.5" x2="13.5" y2="18.5" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m4 12.5 5 5L20 6.5" />
+    </svg>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <line x1="12" y1="11" x2="12" y2="16" />
+      <circle cx="12" cy="8" r="0.6" fill="currentColor" />
+    </svg>
+  );
+}
+
 export default function App() {
-  const [mode, setMode] = useState<"sidebar" | "panel">("sidebar");
   const [screenshots, setScreenshots] = useState<WebviewScreenshot[]>([]);
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
   const [notices, setNotices] = useState<DeviceNotice[]>([]);
@@ -78,6 +156,7 @@ export default function App() {
   const [devicesReady, setDevicesReady] = useState(false);
   const [galleryReady, setGalleryReady] = useState(false);
   const [checkingAgain, setCheckingAgain] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<HostToWebviewMessage>) => {
@@ -85,7 +164,6 @@ export default function App() {
       switch (message.type) {
         case "init":
           setReady(true);
-          setMode(message.mode);
           setScreenshots(message.screenshots);
           setGalleryReady(message.galleryReady);
           setDevices(message.devices);
@@ -127,6 +205,19 @@ export default function App() {
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  useEffect(() => {
+    if (!pickerOpen) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPickerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickerOpen]);
+
   const usableDevices = useMemo(() => devices.filter((d) => d.state === "device"), [devices]);
   const blockedDevices = useMemo(() => devices.filter((d) => d.state !== "device"), [devices]);
 
@@ -149,49 +240,105 @@ export default function App() {
     }
   }, [selectedDeviceId]);
 
+  const pickDevice = useCallback((deviceId: string) => {
+    setSelectedDeviceId(deviceId);
+    setPickerOpen(false);
+    post({ type: "selectDevice", deviceId });
+  }, []);
+
+  const openShot = useCallback((fileName: string) => {
+    setSelectedFileName(fileName);
+    post({ type: "selectScreenshot", fileName });
+    post({ type: "openInOsViewer", fileName });
+  }, []);
+
   const selectedDevice = usableDevices.find((d) => d.id === selectedDeviceId);
+
+  const phoneTexts = (device: DeviceInfo) => (
+    <span className="phone-texts">
+      <span className="phone-title">
+        <strong>{deviceTitle(device)}</strong>
+        {deviceBracket(device) ? <span className="muted"> ({deviceBracket(device)})</span> : null}
+      </span>
+      <span className="phone-sub muted">{connectionWords(device)}</span>
+    </span>
+  );
 
   const deviceArea = (
     <div className="device-box">
-      {usableDevices.length === 1 && selectedDevice ? (
-        <p className="phone-line">
-          <span className="status-dot" aria-hidden="true" />
-          <strong>{selectedDevice.name}</strong>
-          <span className="muted">{connectionWords(selectedDevice)}</span>
-        </p>
-      ) : null}
-      {usableDevices.length > 1 ? (
-        <label className="picker-label">
-          Phone
-          <select
-            aria-label="Pick a phone"
-            className="device-select"
-            value={selectedDeviceId ?? ""}
-            disabled={capturing}
-            onChange={(e) => setSelectedDeviceId(e.target.value || undefined)}
-          >
-            {usableDevices.map((d) => (
-              <option key={`${d.platform}-${d.id}`} value={d.id}>
-                {d.name}, {transportLabel(d)}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      <span className="section-label">Phone</span>
       {!devicesReady ? (
         <p className="loader-line">
           <span className="spinner small" aria-hidden="true" />
           <span>Looking for your phone...</span>
         </p>
-      ) : usableDevices.length > 0 ? (
-        <button
-          type="button"
-          className="primary capture-btn"
-          disabled={!selectedDeviceId || capturing}
-          onClick={handleCapture}
-        >
-          {capturing ? "Taking screenshot..." : "Take screenshot"}
-        </button>
+      ) : usableDevices.length > 0 && selectedDevice ? (
+        <>
+          <div className="picker-wrap">
+            {usableDevices.length > 1 ? (
+              <button
+                type="button"
+                className="phone-card phone-trigger"
+                aria-haspopup="listbox"
+                aria-expanded={pickerOpen}
+                disabled={capturing}
+                onClick={() => setPickerOpen((open) => !open)}
+              >
+                <span className="phone-icon">
+                  <PhoneIcon />
+                </span>
+                {phoneTexts(selectedDevice)}
+                <span className="phone-chev">
+                  <ChevronDownIcon />
+                </span>
+              </button>
+            ) : (
+              <div className="phone-card">
+                <span className="phone-icon">
+                  <PhoneIcon />
+                </span>
+                {phoneTexts(selectedDevice)}
+                <span className="status-dot" aria-hidden="true" title="Ready" />
+              </div>
+            )}
+            {pickerOpen && usableDevices.length > 1 ? (
+              <>
+                <button
+                  type="button"
+                  className="picker-backdrop"
+                  aria-label="Close phone list"
+                  onClick={() => setPickerOpen(false)}
+                />
+                <div className="phone-menu" role="listbox" aria-label="Pick a phone">
+                  {usableDevices.map((d) => {
+                    const isPicked = d.id === selectedDevice.id;
+                    return (
+                      <button
+                        key={`${d.platform}-${d.id}`}
+                        type="button"
+                        role="option"
+                        aria-selected={isPicked}
+                        className={isPicked ? "phone-option picked" : "phone-option"}
+                        onClick={() => pickDevice(d.id)}
+                      >
+                        <span className="option-check">{isPicked ? <CheckIcon /> : null}</span>
+                        {phoneTexts(d)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="primary capture-btn"
+            disabled={!selectedDeviceId || capturing}
+            onClick={handleCapture}
+          >
+            {capturing ? "Taking screenshot..." : "Take screenshot"}
+          </button>
+        </>
       ) : (
         <div className="guide">
           <p>
@@ -199,7 +346,7 @@ export default function App() {
           </p>
           {blockedDevices.map((d) => (
             <p key={`${d.platform}-${d.id}`} className="blocked-line">
-              <strong>{d.name}.</strong> {stateWords(d)}
+              <strong>{deviceTitle(d)}.</strong> {stateWords(d)}
             </p>
           ))}
           <ol className="steps">
@@ -226,9 +373,14 @@ export default function App() {
     notices.length > 0 ? (
       <div className="notices">
         {notices.map((notice) => (
-          <div className="notice" key={`${notice.label}-${notice.detail ?? ""}`}>
-            <p>{notice.label}</p>
-            {notice.detail ? <p className="muted">{notice.detail}</p> : null}
+          <div className="notice-line" key={`${notice.label}-${notice.detail ?? ""}`}>
+            <span className="notice-icon">
+              <InfoIcon />
+            </span>
+            <p>
+              <span>{notice.label}.</span>{" "}
+              {notice.detail ? <span className="muted">{notice.detail}</span> : null}
+            </p>
             {notice.showAdbInstallButton ? (
               <button type="button" onClick={() => post({ type: "openAdbInstallPage" })}>
                 Install Android tools
@@ -248,6 +400,42 @@ export default function App() {
     </div>
   ) : null;
 
+  const selectedBar = selected ? (
+    <div className="selected-bar">
+      <p className="selected-name" title={selected.fileName}>
+        {selected.fileName}
+      </p>
+      <p className="selected-meta muted">
+        {formatTime(selected.capturedAt)} · {formatBytes(selected.sizeBytes)}
+      </p>
+      <div className="selected-actions">
+        <button
+          type="button"
+          className="primary"
+          onClick={() => post({ type: "openInOsViewer", fileName: selected.fileName })}
+        >
+          Open photo
+        </button>
+        <button
+          type="button"
+          onClick={() => post({ type: "copyPath", fileName: selected.fileName })}
+        >
+          Copy path
+        </button>
+        <button type="button" onClick={() => post({ type: "reveal", fileName: selected.fileName })}>
+          Show in folder
+        </button>
+        <button
+          type="button"
+          className="danger"
+          onClick={() => post({ type: "delete", fileName: selected.fileName })}
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   if (!ready) {
     return (
       <main className="app loader-screen">
@@ -257,68 +445,17 @@ export default function App() {
     );
   }
 
-  if (mode === "sidebar") {
-    return (
-      <main className="app sidebar">
-        {deviceArea}
-        {errorBanner}
-        {noticesArea}
-        <h2 className="gallery-title">Screenshots</h2>
-        {screenshots.length === 0 ? (
-          galleryReady ? (
-            <div className="empty">
-              <p>No screenshots yet.</p>
-              <p className="muted">Press Take screenshot above and the photo will show up here.</p>
-            </div>
-          ) : (
-            <p className="loader-line">
-              <span className="spinner small" aria-hidden="true" />
-              <span>Loading screenshots...</span>
-            </p>
-          )
-        ) : (
-          <div className="thumb-grid">
-            {screenshots.map((shot) => (
-              <button
-                key={shot.fileName}
-                type="button"
-                className="thumb-card"
-                title={shot.fileName}
-                onClick={() => {
-                  setSelectedFileName(shot.fileName);
-                  post({ type: "openPanel", fileName: shot.fileName });
-                }}
-              >
-                <img src={shot.webviewUri} alt={shot.fileName} />
-                <span className="thumb-name">{shot.fileName}</span>
-                <span className="thumb-meta">
-                  {shot.platform !== "unknown"
-                    ? `${shot.deviceName} · ${formatTime(shot.capturedAt)}`
-                    : formatTime(shot.capturedAt)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </main>
-    );
-  }
-
   return (
-    <main className="app panel">
-      <div className="panel-top">
-        {deviceArea}
-        {noticesArea}
-      </div>
+    <main className="app sidebar">
+      {deviceArea}
       {errorBanner}
-      {screenshots.length === 0 || !selected ? (
+      {noticesArea}
+      <h2 className="gallery-title">Screenshots</h2>
+      {screenshots.length === 0 ? (
         galleryReady ? (
           <div className="empty">
             <p>No screenshots yet.</p>
-            <p className="muted">Connect a phone, then press Take screenshot.</p>
-            <button type="button" onClick={() => post({ type: "openOutputFolder" })}>
-              Open screenshots folder
-            </button>
+            <p className="muted">Press Take screenshot above and the photo will show up here.</p>
           </div>
         ) : (
           <p className="loader-line">
@@ -328,69 +465,30 @@ export default function App() {
         )
       ) : (
         <>
-          <div className="preview">
-            <div className="stage">
-              <button
-                type="button"
-                className="stage-btn"
-                title="Open photo"
-                onClick={() => post({ type: "openInOsViewer", fileName: selected.fileName })}
-              >
-                <img src={selected.webviewUri} alt={selected.fileName} />
-              </button>
-            </div>
-            <div className="preview-bar">
-              <p className="preview-caption" title={selected.fileName}>
-                {formatTime(selected.capturedAt)} · {formatBytes(selected.sizeBytes)}
-              </p>
-              <div className="actions">
+          {selectedBar}
+          <div className="thumb-grid">
+            {screenshots.map((shot) => {
+              const label = screenshotDeviceLabel(shot);
+              const isPicked = selected?.fileName === shot.fileName;
+              return (
                 <button
+                  key={shot.fileName}
                   type="button"
-                  className="primary"
-                  onClick={() => post({ type: "openInOsViewer", fileName: selected.fileName })}
+                  className={isPicked ? "thumb-card picked" : "thumb-card"}
+                  title={shot.fileName}
+                  onClick={() => openShot(shot.fileName)}
                 >
-                  Open photo
+                  <img src={shot.webviewUri} alt={shot.fileName} />
+                  <span className="thumb-name">{shot.fileName}</span>
+                  <span className="thumb-meta">
+                    {label
+                      ? `${label} · ${formatTime(shot.capturedAt)}`
+                      : formatTime(shot.capturedAt)}
+                  </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => post({ type: "copyPath", fileName: selected.fileName })}
-                >
-                  Copy path
-                </button>
-                <button
-                  type="button"
-                  onClick={() => post({ type: "reveal", fileName: selected.fileName })}
-                >
-                  Show in Explorer
-                </button>
-                <button
-                  type="button"
-                  className="danger"
-                  onClick={() => post({ type: "delete", fileName: selected.fileName })}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
-          <section className="thumb-strip" aria-label="All screenshots">
-            {screenshots.map((shot) => (
-              <button
-                key={shot.fileName}
-                type="button"
-                className={
-                  shot.fileName === selected.fileName ? "strip-thumb active" : "strip-thumb"
-                }
-                title={shot.fileName}
-                onClick={() => {
-                  setSelectedFileName(shot.fileName);
-                  post({ type: "selectScreenshot", fileName: shot.fileName });
-                }}
-              >
-                <img src={shot.webviewUri} alt="" />
-              </button>
-            ))}
-          </section>
         </>
       )}
     </main>

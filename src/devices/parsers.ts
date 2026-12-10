@@ -53,6 +53,15 @@ export function transportLabel(device: DeviceInfo): string {
   }
 }
 
+/** Short friendly name for a device. Emulators read as Emulator (model). */
+export function deviceDisplayName(device: DeviceInfo): string {
+  if (device.transport === "emulator") {
+    const detail = device.model ?? device.name;
+    return detail && detail !== "Emulator" ? `Emulator (${detail})` : "Emulator";
+  }
+  return device.name;
+}
+
 /** Classify an adb serial by how the device is connected. */
 export function androidTransport(serial: string): DeviceTransport {
   if (serial.startsWith("emulator-")) {

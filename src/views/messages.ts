@@ -18,20 +18,19 @@ export type WebviewToHostMessage =
   | { type: "ready" }
   | { type: "capture"; deviceId: string }
   | { type: "refreshDevices" }
-  | { type: "openPanel"; fileName?: string }
   | { type: "openInOsViewer"; fileName: string }
   | { type: "reveal"; fileName: string }
   | { type: "copyPath"; fileName: string }
   | { type: "delete"; fileName: string }
   | { type: "openOutputFolder" }
   | { type: "openAdbInstallPage" }
+  | { type: "selectDevice"; deviceId: string }
   | { type: "selectScreenshot"; fileName: string };
 
 /** Messages from the extension host to the React webview. */
 export type HostToWebviewMessage =
   | {
       type: "init";
-      mode: "sidebar" | "panel";
       screenshots: WebviewScreenshot[];
       devices: DeviceInfo[];
       notices: DeviceNotice[];
