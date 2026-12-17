@@ -21,9 +21,12 @@ export type WebviewToHostMessage =
   | { type: "openInOsViewer"; fileName: string }
   | { type: "reveal"; fileName: string }
   | { type: "copyPath"; fileName: string }
+  | { type: "copyImages"; fileNames: string[] }
   | { type: "delete"; fileName: string }
+  | { type: "deleteScreenshots"; fileNames: string[] }
   | { type: "openOutputFolder" }
   | { type: "openAdbInstallPage" }
+  | { type: "openGuide" }
   | { type: "selectDevice"; deviceId: string }
   | { type: "selectScreenshot"; fileName: string };
 

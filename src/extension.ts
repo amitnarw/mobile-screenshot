@@ -7,6 +7,8 @@ import { IosProvider } from "./devices/iosProvider";
 import { deviceDisplayName, transportLabel } from "./devices/parsers";
 import type { DeviceInfo, ProviderSettings, ScreenshotMeta } from "./devices/types";
 import { CaptureService } from "./services/captureService";
+import { copyImageFiles } from "./services/imageClipboard";
+import { buildGuideHtml } from "./views/guideHtml";
 import type { DeviceNotice, WebviewScreenshot, WebviewToHostMessage } from "./views/messages";
 import { ScreenshotsViewProvider, type WebviewHostDeps } from "./views/screenshotsView";
 
@@ -181,12 +183,14 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   }
 
-  function unavailableNotice(provider: (typeof providers)[number], reason?: string): DeviceNotice {
+  function unavailableNotice(
+    provider: (typeof providers)[number],
+    reason?: string,
+  ): DeviceNotice | undefined {
     if (provider.platformLabel === "iOS" && process.platform !== "darwin") {
-      return {
-        label: "iPhone screenshots need a Mac",
-        detail: "This computer is not a Mac, so iPhone capture is off. Android still works here.",
-      };
+      // iPhone support only exists on a Mac. No need to tell people this on
+      // every start when they only use Android.
+      return undefined;
     }
     if (
       provider.platformLabel === "Android" &&
@@ -216,7 +220,10 @@ export function activate(context: vscode.ExtensionContext): void {
       for (const provider of providers) {
         const availability = await provider.isAvailable();
         if (!availability.available) {
-          devicesState.notices.push(unavailableNotice(provider, availability.reason));
+          const notice = unavailableNotice(provider, availability.reason);
+          if (notice) {
+            devicesState.notices.push(notice);
+          }
           continue;
         }
         try {
@@ -254,6 +261,35 @@ export function activate(context: vscode.ExtensionContext): void {
     await fs.mkdir(dir, { recursive: true });
     await vscode.env.openExternal(vscode.Uri.file(dir));
   }
+
+  let guidePanel: vscode.WebviewPanel | undefined;
+  function openGuide(): void {
+    if (guidePanel) {
+      guidePanel.reveal();
+      return;
+    }
+    const panel = vscode.window.createWebviewPanel(
+      "mobileScreenshot.guide",
+      "Mobile Screenshot Guide",
+      vscode.ViewColumn.One,
+      { enableScripts: false, localResourceRoots: [] },
+    );
+    panel.webview.html = buildGuideHtml(panel.webview);
+    panel.onDidDispose(() => {
+      if (guidePanel === panel) {
+        guidePanel = undefined;
+      }
+    });
+    guidePanel = panel;
+  }
+
+  const resolveGalleryScreenshots = (fileNames: string[]): ScreenshotMeta[] => {
+    const list = Array.isArray(fileNames) ? fileNames : [];
+    const unique = [...new Set(list.filter((name) => typeof name === "string"))];
+    return unique
+      .map((fileName) => captureService.findByFileName(fileName))
+      .filter((meta): meta is ScreenshotMeta => meta !== undefined);
+  };
 
   async function handleWebviewMessage(message: WebviewToHostMessage): Promise<void> {
     switch (message.type) {
@@ -301,6 +337,23 @@ export function activate(context: vscode.ExtensionContext): void {
         }
         return;
       }
+      case "copyImages": {
+        const metas = resolveGalleryScreenshots(message.fileNames);
+        if (metas.length === 0) {
+          return;
+        }
+        try {
+          await copyImageFiles(metas.map((meta) => meta.filePath));
+          void vscode.window.showInformationMessage(
+            metas.length === 1 ? "Image copied." : `${metas.length} images copied.`,
+          );
+        } catch (err) {
+          const text = errorMessage(err);
+          await broadcastError(text);
+          void vscode.window.showErrorMessage(`Mobile Screenshot: ${text}`);
+        }
+        return;
+      }
       case "delete": {
         const meta = captureService.findByFileName(message.fileName);
         if (meta) {
@@ -322,11 +375,45 @@ export function activate(context: vscode.ExtensionContext): void {
         }
         return;
       }
+      case "deleteScreenshots": {
+        const metas = resolveGalleryScreenshots(message.fileNames);
+        if (metas.length === 0) {
+          return;
+        }
+        const prompt =
+          metas.length === 1
+            ? `Delete ${metas[0].fileName}? This cannot be undone.`
+            : `Delete ${metas.length} screenshots? This cannot be undone.`;
+        const choice = await vscode.window.showWarningMessage(prompt, { modal: true }, "Delete");
+        if (choice !== "Delete") {
+          return;
+        }
+        try {
+          for (const meta of metas) {
+            await captureService.deleteScreenshot(meta);
+            imageUriCache.delete(meta.filePath);
+          }
+        } catch (err) {
+          const text = errorMessage(err);
+          await broadcastError(text);
+          void vscode.window.showErrorMessage(`Mobile Screenshot: ${text}`);
+          return;
+        }
+        if (selectedFileName && !captureService.findByFileName(selectedFileName)) {
+          selectedFileName = captureService.listScreenshots()[0]?.fileName;
+        }
+        persistGallery();
+        await broadcastScreenshots();
+        return;
+      }
       case "openOutputFolder":
         await openOutputFolder();
         return;
       case "openAdbInstallPage":
         await vscode.env.openExternal(vscode.Uri.parse("https://developer.android.com/tools/adb"));
+        return;
+      case "openGuide":
+        openGuide();
         return;
       default:
         return;
@@ -426,6 +513,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("mobileScreenshot.refreshDevices", refreshDevices),
     vscode.commands.registerCommand("mobileScreenshot.captureScreenshot", captureCommand),
     vscode.commands.registerCommand("mobileScreenshot.openOutputFolder", openOutputFolder),
+    vscode.commands.registerCommand("mobileScreenshot.openGuide", openGuide),
     vscode.commands.registerCommand("mobileScreenshot.openScreenshot", async (arg?: unknown) => {
       const meta = resolveMetaArg(arg);
       if (meta) {

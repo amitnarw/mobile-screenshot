@@ -55,6 +55,12 @@
         "icon": "$(folder-opened)"
       },
       {
+        "command": "mobileScreenshot.openGuide",
+        "title": "How to Use",
+        "category": "Mobile Screenshot",
+        "icon": "$(book)"
+      },
+      {
         "command": "mobileScreenshot.openScreenshot",
         "title": "Open Screenshot",
         "category": "Mobile Screenshot",
@@ -83,7 +89,7 @@
       "activitybar": [
         {
           "id": "mobileScreenshot",
-          "title": "Mobile Screenshots",
+          "title": "Mobile Screenshot",
           "icon": "media/icon.svg"
         }
       ]
@@ -112,6 +118,11 @@
         },
         {
           "command": "mobileScreenshot.openOutputFolder",
+          "when": "view == mobileScreenshot.screenshots",
+          "group": "navigation"
+        },
+        {
+          "command": "mobileScreenshot.openGuide",
           "when": "view == mobileScreenshot.screenshots",
           "group": "navigation"
         }

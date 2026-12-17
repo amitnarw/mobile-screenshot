@@ -246,6 +246,7 @@ export default function App() {
   const [galleryReady, setGalleryReady] = useState(false);
   const [checkingAgain, setCheckingAgain] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<HostToWebviewMessage>) => {
@@ -307,6 +308,18 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [pickerOpen]);
 
+  // Keep the selection in step with the photos that are still there.
+  useEffect(() => {
+    setSelectedFiles((current) => {
+      if (current.size === 0) {
+        return current;
+      }
+      const present = new Set(screenshots.map((shot) => shot.fileName));
+      const next = new Set([...current].filter((fileName) => present.has(fileName)));
+      return next.size === current.size ? current : next;
+    });
+  }, [screenshots]);
+
   const usableDevices = useMemo(() => devices.filter((d) => d.state === "device"), [devices]);
   const blockedDevices = useMemo(() => devices.filter((d) => d.state !== "device"), [devices]);
 
@@ -334,6 +347,53 @@ export default function App() {
     post({ type: "selectScreenshot", fileName });
     post({ type: "openInOsViewer", fileName });
   }, []);
+
+  const toggleSelected = useCallback((fileName: string) => {
+    setSelectedFiles((current) => {
+      const next = new Set(current);
+      if (next.has(fileName)) {
+        next.delete(fileName);
+      } else {
+        next.add(fileName);
+      }
+      return next;
+    });
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedFiles(new Set());
+  }, []);
+
+  const allSelected = screenshots.length > 0 && selectedFiles.size === screenshots.length;
+
+  const toggleSelectAll = useCallback(() => {
+    setSelectedFiles((current) => {
+      if (screenshots.length > 0 && current.size === screenshots.length) {
+        return new Set();
+      }
+      return new Set(screenshots.map((shot) => shot.fileName));
+    });
+  }, [screenshots]);
+
+  const selectedFileNames = useCallback(
+    () =>
+      screenshots.filter((shot) => selectedFiles.has(shot.fileName)).map((shot) => shot.fileName),
+    [screenshots, selectedFiles],
+  );
+
+  const copySelected = useCallback(() => {
+    const fileNames = selectedFileNames();
+    if (fileNames.length > 0) {
+      post({ type: "copyImages", fileNames });
+    }
+  }, [selectedFileNames]);
+
+  const deleteSelected = useCallback(() => {
+    const fileNames = selectedFileNames();
+    if (fileNames.length > 0) {
+      post({ type: "deleteScreenshots", fileNames });
+    }
+  }, [selectedFileNames]);
 
   const selectedDevice = usableDevices.find((d) => d.id === selectedDeviceId);
 
@@ -511,81 +571,127 @@ export default function App() {
       {deviceArea}
       {errorBanner}
       {noticesArea}
-      <h2 className="gallery-title">Screenshots</h2>
-      {screenshots.length === 0 ? (
-        galleryReady ? (
-          <div className="empty">
-            <p>No screenshots yet.</p>
-            <p className="muted">Press Take screenshot above and the photo will show up here.</p>
-          </div>
-        ) : (
-          <p className="loader-line">
-            <span className="spinner small" aria-hidden="true" />
-            <span>Loading screenshots...</span>
-          </p>
-        )
-      ) : (
-        <div className="thumb-grid">
-          {screenshots.map((shot) => {
-            const label = screenshotDeviceLabel(shot);
-            return (
-              <div key={shot.fileName} className="thumb-card">
-                <button
-                  type="button"
-                  className="thumb-open"
-                  title={shot.fileName}
-                  aria-label={`Open ${shot.fileName}`}
-                  onClick={() => openShot(shot.fileName)}
-                >
-                  <img src={shot.webviewUri} alt={shot.fileName} />
-                </button>
-                <span className="thumb-name">{shot.fileName}</span>
-                <span className="thumb-meta">
-                  {label
-                    ? `${label} · ${formatTime(shot.capturedAt)}`
-                    : formatTime(shot.capturedAt)}
-                </span>
-                <div className="thumb-actions">
-                  <button
-                    type="button"
-                    className="primary"
-                    title="Open photo"
-                    aria-label="Open photo"
-                    onClick={() => post({ type: "openInOsViewer", fileName: shot.fileName })}
-                  >
-                    <OpenIcon />
-                  </button>
-                  <button
-                    type="button"
-                    title="Copy path"
-                    aria-label="Copy path"
-                    onClick={() => post({ type: "copyPath", fileName: shot.fileName })}
-                  >
-                    <CopyIcon />
-                  </button>
-                  <button
-                    type="button"
-                    title="Show in folder"
-                    aria-label="Show in folder"
-                    onClick={() => post({ type: "reveal", fileName: shot.fileName })}
-                  >
-                    <FolderIcon />
-                  </button>
-                  <button
-                    type="button"
-                    className="danger"
-                    title="Delete"
-                    aria-label="Delete"
-                    onClick={() => post({ type: "delete", fileName: shot.fileName })}
-                  >
-                    <TrashIcon />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+      <section className="gallery-box">
+        <div className="gallery-head">
+          <h2 className="gallery-title">Screenshots</h2>
+          {screenshots.length > 0 ? (
+            <button type="button" className="link-btn" onClick={toggleSelectAll}>
+              {allSelected ? "Select none" : "Select all"}
+            </button>
+          ) : null}
         </div>
-      )}
+        {selectedFiles.size > 0 && screenshots.length > 0 ? (
+          <div className="select-bar" role="toolbar" aria-label="Selected photos actions">
+            <span className="select-count">{selectedFiles.size} selected</span>
+            <button type="button" className="primary" onClick={copySelected}>
+              Copy images
+            </button>
+            <button type="button" className="danger" onClick={deleteSelected}>
+              Delete
+            </button>
+            <button type="button" onClick={clearSelection}>
+              Clear
+            </button>
+          </div>
+        ) : null}
+        {screenshots.length === 0 ? (
+          galleryReady ? (
+            <div className="empty">
+              <p>No screenshots yet.</p>
+              <p className="muted">Press Take screenshot above and the photo will show up here.</p>
+            </div>
+          ) : (
+            <p className="loader-line">
+              <span className="spinner small" aria-hidden="true" />
+              <span>Loading screenshots...</span>
+            </p>
+          )
+        ) : (
+          <div className="thumb-grid">
+            {screenshots.map((shot) => {
+              const label = screenshotDeviceLabel(shot);
+              const isSelected = selectedFiles.has(shot.fileName);
+              return (
+                <div
+                  key={shot.fileName}
+                  className={isSelected ? "thumb-card selected" : "thumb-card"}
+                >
+                  <div className="thumb-media">
+                    <button
+                      type="button"
+                      className="thumb-open"
+                      title={shot.fileName}
+                      aria-label={`Open ${shot.fileName}`}
+                      onClick={() => openShot(shot.fileName)}
+                    >
+                      <img src={shot.webviewUri} alt={shot.fileName} />
+                    </button>
+                    <label
+                      className={isSelected ? "thumb-check checked" : "thumb-check"}
+                      title={isSelected ? "Unselect photo" : "Select photo"}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        aria-label={`Select ${shot.fileName}`}
+                        onChange={() => toggleSelected(shot.fileName)}
+                      />
+                      {isSelected ? <CheckIcon /> : null}
+                    </label>
+                  </div>
+                  <span className="thumb-name">{shot.fileName}</span>
+                  <span className="thumb-meta">
+                    {label
+                      ? `${label} · ${formatTime(shot.capturedAt)}`
+                      : formatTime(shot.capturedAt)}
+                  </span>
+                  <div className="thumb-actions">
+                    <button
+                      type="button"
+                      className="primary"
+                      title="Open photo"
+                      aria-label="Open photo"
+                      onClick={() => post({ type: "openInOsViewer", fileName: shot.fileName })}
+                    >
+                      <OpenIcon />
+                    </button>
+                    <button
+                      type="button"
+                      title="Copy path"
+                      aria-label="Copy path"
+                      onClick={() => post({ type: "copyPath", fileName: shot.fileName })}
+                    >
+                      <CopyIcon />
+                    </button>
+                    <button
+                      type="button"
+                      title="Show in folder"
+                      aria-label="Show in folder"
+                      onClick={() => post({ type: "reveal", fileName: shot.fileName })}
+                    >
+                      <FolderIcon />
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      title="Delete"
+                      aria-label="Delete"
+                      onClick={() => post({ type: "delete", fileName: shot.fileName })}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <div className="guide-footer">
+        <button type="button" className="link-btn" onClick={() => post({ type: "openGuide" })}>
+          How to use this extension
+        </button>
+      </div>
     </main>
   );
 }

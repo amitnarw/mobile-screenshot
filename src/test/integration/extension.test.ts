@@ -12,6 +12,7 @@ suite("Mobile Screenshot extension", () => {
       "mobileScreenshot.refreshDevices",
       "mobileScreenshot.captureScreenshot",
       "mobileScreenshot.openOutputFolder",
+      "mobileScreenshot.openGuide",
     ]) {
       assert.ok(commands.includes(id), `command ${id} should be registered`);
     }
