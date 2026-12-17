@@ -213,6 +213,15 @@ function TrashIcon() {
   );
 }
 
+function ThumbImage({ src, alt }: { src: string; alt: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | undefined>();
+
+  if (failedSrc === src) {
+    return <span className="thumb-broken">Preview unavailable</span>;
+  }
+  return <img src={src} alt={alt} onError={() => setFailedSrc(src)} />;
+}
+
 function InfoIcon() {
   return (
     <svg
@@ -333,6 +342,8 @@ export default function App() {
 
   const handleCapture = useCallback(() => {
     if (selectedDeviceId) {
+      // Show the loading card right away, before the host replies.
+      setCapturingDeviceId(selectedDeviceId);
       post({ type: "capture", deviceId: selectedDeviceId });
     }
   }, [selectedDeviceId]);
@@ -594,7 +605,7 @@ export default function App() {
             </button>
           </div>
         ) : null}
-        {screenshots.length === 0 ? (
+        {screenshots.length === 0 && !capturing ? (
           galleryReady ? (
             <div className="empty">
               <p>No screenshots yet.</p>
@@ -608,6 +619,14 @@ export default function App() {
           )
         ) : (
           <div className="thumb-grid">
+            {capturing ? (
+              <div className="thumb-card pending">
+                <div className="thumb-media pending-media" role="status" aria-live="polite">
+                  <span className="spinner" aria-hidden="true" />
+                  <span className="pending-label">Taking screenshot...</span>
+                </div>
+              </div>
+            ) : null}
             {screenshots.map((shot) => {
               const label = screenshotDeviceLabel(shot);
               const isSelected = selectedFiles.has(shot.fileName);
@@ -624,7 +643,7 @@ export default function App() {
                       aria-label={`Open ${shot.fileName}`}
                       onClick={() => openShot(shot.fileName)}
                     >
-                      <img src={shot.webviewUri} alt={shot.fileName} />
+                      <ThumbImage src={shot.webviewUri} alt={shot.fileName} />
                     </button>
                     <label
                       className={isSelected ? "thumb-check checked" : "thumb-check"}

@@ -66,6 +66,10 @@ export function activate(context: vscode.ExtensionContext): void {
   let selectedFileName: string | undefined;
   let selectedDeviceId: string | undefined;
   let refreshingDevices = false;
+  // A capture writes the PNG straight into the folder, so the file watcher
+  // can spot it while it is still being written. Hold folder scans until the
+  // capture is done and only show the finished image.
+  let scanDeferred = false;
   // These stay false until the first phone check and first folder scan are
   // done. The screen shows a loader until then, not an empty message.
   let devicesReady = false;
@@ -150,16 +154,27 @@ export function activate(context: vscode.ExtensionContext): void {
     capturingDeviceId = device.id;
     await broadcastCapturing();
     try {
-      const meta = await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: `Taking a screenshot from ${deviceDisplayName(device)}...`,
-          cancellable: false,
-        },
-        () => captureService.capture(device),
-      );
+      let meta: ScreenshotMeta;
+      try {
+        meta = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `Taking a screenshot from ${deviceDisplayName(device)}...`,
+            cancellable: false,
+          },
+          () => captureService.capture(device),
+        );
+      } catch (err) {
+        const message = errorMessage(err);
+        await broadcastError(message);
+        void vscode.window.showErrorMessage(`Mobile Screenshot: ${message}`);
+        return undefined;
+      }
       selectedFileName = meta.fileName;
       persistGallery();
+      // Clear the pending card before the finished screenshot list goes out.
+      capturingDeviceId = undefined;
+      await broadcastCapturing();
       await broadcastScreenshots();
       await broadcastSelected(meta.fileName);
       // Do not wait for this popup. Waiting here kept the capture button
@@ -172,14 +187,15 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         });
       return meta;
-    } catch (err) {
-      const message = errorMessage(err);
-      await broadcastError(message);
-      void vscode.window.showErrorMessage(`Mobile Screenshot: ${message}`);
-      return undefined;
     } finally {
-      capturingDeviceId = undefined;
-      await broadcastCapturing();
+      if (capturingDeviceId !== undefined) {
+        capturingDeviceId = undefined;
+        await broadcastCapturing();
+      }
+      if (scanDeferred) {
+        scanDeferred = false;
+        void scanGallery();
+      }
     }
   }
 
@@ -246,6 +262,10 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function scanGallery(): Promise<void> {
+    if (capturingDeviceId !== undefined) {
+      scanDeferred = true;
+      return;
+    }
     const dir = await resolveOutputDir();
     await captureService.scanOutputDir(dir);
     if (selectedFileName && !captureService.findByFileName(selectedFileName)) {
@@ -562,6 +582,11 @@ export function activate(context: vscode.ExtensionContext): void {
       clearTimeout(scanTimer);
     }
     scanTimer = setTimeout(() => {
+      scanTimer = undefined;
+      if (capturingDeviceId !== undefined) {
+        scanDeferred = true;
+        return;
+      }
       void scanGallery();
     }, 300);
   };
