@@ -11,6 +11,12 @@ The photo is saved in your workspace folder.
   screenshot button, and your photos below.
 - It checks for phones by itself every few seconds. Plug a phone in
   and it shows up on its own.
+- Pair an Android phone over Wi-Fi right in the sidebar: open
+  Wireless debugging on the phone, tap Pair device with QR code,
+  press Connect over Wi-Fi, and scan the QR code. On older Android
+  platform tools, tap Pair device with pairing code and type the
+  6-digit code on the Pairing code tab instead. The extension finds
+  the phone and connects it for you. No terminal commands needed.
 - More than one phone connected? Tap the phone card to pick another
   one. The list has a Refresh devices row that checks again right
   away.
@@ -38,8 +44,8 @@ The photo is saved in your workspace folder.
 
 | You need | For what |
 | --- | --- |
-| VS Code 1.146 or newer | Running the extension |
-| Android phone | The [Android platform tools](https://developer.android.com/tools/releases/platform-tools) installed on your computer, USB debugging or wireless debugging turned on in the phone developer options, phone unlocked |
+| VS Code 1.90 or newer | Running the extension, including VS Code forks such as Antigravity IDE |
+| Android phone | The [Android platform tools](https://developer.android.com/tools/releases/platform-tools) installed on your computer, USB debugging or wireless debugging turned on in the phone developer options, phone unlocked. QR pairing needs platform tools 37.0.3 or newer; older versions can use the 6-digit pairing code |
 | iPhone simulator | A Mac with Xcode, and a simulator that is turned on |
 | Real iPhone | A Mac with Xcode 26.6 or newer, Developer Mode on, phone unlocked and trusted |
 
@@ -48,12 +54,17 @@ still works for Android.
 
 ## Getting started
 
-1. Set up the phone. On Android, turn on developer options, then
-   turn on USB debugging or wireless debugging. On iPhone, turn on
+1. Set up the phone. On Android, open Settings > About phone and
+   tap Build number 7 times. On Samsung it is under Software
+   information. Open Developer options, then turn on USB debugging
+   for a cable or Wireless debugging for Wi-Fi. On iPhone, turn on
    Developer Mode.
-2. Connect the phone with a USB cable, or pair it over Wi-Fi for
-   Android wireless debugging. Tap Allow or Trust on the phone if
-   it asks.
+2. Connect the phone. With a cable, plug it in and tap Allow. For
+   Android Wi-Fi, press Connect over Wi-Fi in the sidebar and scan
+   the QR code from Pair device with QR code. On older Android
+   platform tools, tap Pair device with pairing code and type the
+   6-digit code on the Pairing code tab. Tap Allow or Trust on the
+   phone if it asks.
 3. Open the Mobile Screenshot icon in the left bar of VS Code.
 4. Wait for the phone name to show at the top, then press
    Take screenshot.
@@ -104,12 +115,15 @@ These three are for fixing unusual setups:
 
 **The phone does not show up.** Make sure the phone is unlocked and
 tap Allow or Trust on the phone if it asks. For a cable connection,
-try another cable or USB port. For wireless debugging, pair the
-phone again in the wireless debugging screen. Then tap Refresh
-devices in the phone list, or Check again if no phone is listed at
-all. If the extension cannot find adb, install the Android platform
-tools and set `mobileScreenshot.adbPath` to the full path of the
-adb program.
+try another cable or USB port. For wireless debugging, press Connect
+over Wi-Fi in the sidebar and scan a fresh QR code from Pair device
+with QR code. On older Android platform tools, open Pair device with
+pairing code, use the Pairing code tab, and enter the fresh 6-digit
+code. Guest and office Wi-Fi often blocks phone discovery. Then tap
+Refresh devices in the phone list, or Check again if no phone is
+listed at all. If the extension cannot find adb, install the Android
+platform tools and set `mobileScreenshot.adbPath` to the full path of
+the adb program.
 
 **The photo comes out black.** Some apps block screenshots, like
 banking apps. That is a rule of the phone system, not a bug in this

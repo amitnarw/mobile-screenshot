@@ -8,6 +8,12 @@ export interface DeviceNotice {
   showAdbInstallButton?: boolean;
 }
 
+/** A phone endpoint found by adb mDNS for the pairing panel. */
+export interface WebviewWirelessEndpoint {
+  name: string;
+  address: string;
+}
+
 /** Screenshot shape sent to webviews. The image src is a data URI or a webview URI. */
 export interface WebviewScreenshot extends ScreenshotMeta {
   webviewUri: string;
@@ -27,6 +33,11 @@ export type WebviewToHostMessage =
   | { type: "openOutputFolder" }
   | { type: "openAdbInstallPage" }
   | { type: "openGuide" }
+  | { type: "scanWireless" }
+  | { type: "pairWireless"; code: string; endpoint?: string }
+  | { type: "startQrPairing" }
+  | { type: "stopQrPairing" }
+  | { type: "openAndroidHelp" }
   | { type: "selectDevice"; deviceId: string }
   | { type: "selectScreenshot"; fileName: string };
 
@@ -53,6 +64,22 @@ export type HostToWebviewMessage =
     }
   | { type: "selected"; fileName: string }
   | { type: "capturing"; deviceId?: string }
+  | {
+      type: "wireless";
+      pairing: WebviewWirelessEndpoint[];
+      connect: WebviewWirelessEndpoint[];
+    }
+  | {
+      type: "pairingStatus";
+      status: "pairing" | "connecting" | "done" | "error";
+      message?: string;
+    }
+  | {
+      type: "qrPairing";
+      status: "starting" | "waiting" | "connecting" | "unsupported" | "error";
+      qr?: { size: number; path: string };
+      message?: string;
+    }
   | { type: "error"; message: string };
 
 export function isWebviewMessage(value: unknown): value is WebviewToHostMessage {

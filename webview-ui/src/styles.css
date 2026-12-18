@@ -326,6 +326,185 @@ button.phone-trigger[aria-expanded="true"] .phone-chev svg {
   gap: 4px;
 }
 
+.guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.wireless-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 2px;
+  font-size: 12.5px;
+}
+
+.wireless-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.first-time {
+  padding: 0 10px;
+  border: 1px solid var(--vscode-widget-border, #5a5a5a);
+  border-radius: 8px;
+  background: var(--vscode-sideBar-background);
+  font-size: 12px;
+}
+
+.first-time summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+
+.first-time[open] summary {
+  padding-bottom: 4px;
+}
+
+.first-time .steps {
+  margin: 2px 0 8px;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+
+.first-time-note {
+  margin: 0 0 4px;
+  color: var(--vscode-descriptionForeground);
+  line-height: 1.45;
+}
+
+.mode-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--vscode-widget-border, #5a5a5a);
+  border-radius: 8px;
+  background: var(--vscode-sideBar-background);
+}
+
+.mode-tab {
+  flex: 1;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+
+.mode-tab:hover:not(:disabled) {
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-foreground);
+}
+
+.mode-tab.active,
+.mode-tab.active:hover:not(:disabled) {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.qr-pairing,
+.code-pairing {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qr-frame {
+  align-self: center;
+  width: min(220px, 100%);
+  padding: 10px;
+  border: 1px solid var(--vscode-widget-border, #5a5a5a);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: QR frame icon styles follow the frame rule. */
+.qr-frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.qr-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.12));
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.qr-note p {
+  margin: 0 0 4px;
+}
+
+.wireless-found {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.12));
+  color: var(--vscode-foreground);
+}
+
+.pair-form {
+  display: flex;
+  gap: 8px;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: compact buttons inside the pairing form. */
+.pair-form button {
+  flex: none;
+  min-height: 32px;
+  padding: 7px 14px;
+}
+
+.code-input,
+.address-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, #5a5a5a));
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+.code-input {
+  flex: 1;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-input::placeholder,
+.address-input::placeholder {
+  color: var(--vscode-input-placeholderForeground, var(--vscode-descriptionForeground));
+  letter-spacing: normal;
+}
+
+.pair-error,
+.pair-progress {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.pair-error {
+  color: var(--vscode-errorForeground, #f48771);
+}
+
+.pair-progress {
+  color: var(--vscode-descriptionForeground);
+}
+
 .notices {
   display: flex;
   flex-direction: column;

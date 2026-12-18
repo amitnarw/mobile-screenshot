@@ -21,6 +21,7 @@ export interface WebviewHostDeps {
   getSelectedDeviceId: () => string | undefined;
   localResourceRoots: () => vscode.Uri[];
   onMessage: (message: WebviewToHostMessage) => Promise<void> | void;
+  onViewDisposed?: () => void;
 }
 
 // Host for the single sidebar screen.
@@ -50,7 +51,15 @@ export class ScreenshotsViewProvider implements vscode.WebviewViewProvider {
       if (this.view === webviewView) {
         this.view = undefined;
       }
+      this.deps.onViewDisposed?.();
     });
+  }
+
+  async post(message: HostToWebviewMessage): Promise<void> {
+    if (!this.view || !this.ready) {
+      return;
+    }
+    await this.view.webview.postMessage(message);
   }
 
   async refreshScreenshots(): Promise<void> {

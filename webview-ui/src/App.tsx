@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { DeviceInfo, DeviceNotice, HostToWebviewMessage, WebviewScreenshot } from "./types";
+import type {
+  DeviceInfo,
+  DeviceNotice,
+  HostToWebviewMessage,
+  WebviewScreenshot,
+  WirelessEndpoint,
+} from "./types";
 import { post } from "./vscode";
 
 function formatTime(iso: string): string {
@@ -56,6 +62,27 @@ function screenshotDeviceLabel(shot: WebviewScreenshot): string | undefined {
     return shot.deviceName === "Emulator" ? "Emulator" : `Emulator (${shot.deviceName})`;
   }
   return shot.deviceName;
+}
+
+type QrUiState =
+  | { status: "idle" | "starting" }
+  | { status: "waiting"; size: number; path: string }
+  | { status: "error"; message: string };
+
+function QrCode({ size, path }: { size: number; path: string }) {
+  return (
+    <div className="qr-frame" role="img" aria-label="QR code to pair your phone">
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        shapeRendering="crispEdges"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect width={size} height={size} fill="#ffffff" />
+        <path d={path} fill="#111111" />
+      </svg>
+    </div>
+  );
 }
 
 function PhoneIcon() {
@@ -256,6 +283,19 @@ export default function App() {
   const [checkingAgain, setCheckingAgain] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(() => new Set());
+  const [wirelessOpen, setWirelessOpen] = useState(false);
+  const [wirelessPairing, setWirelessPairing] = useState<WirelessEndpoint[]>([]);
+  const [pairMode, setPairMode] = useState<"qr" | "code">("qr");
+  const [qrState, setQrState] = useState<QrUiState>({ status: "idle" });
+  const [qrUnsupported, setQrUnsupported] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(true);
+  const [pairCode, setPairCode] = useState("");
+  const [manualMode, setManualMode] = useState(false);
+  const [manualAddress, setManualAddress] = useState("");
+  const [pairStatus, setPairStatus] = useState<
+    "idle" | "pairing" | "connecting" | "done" | "error"
+  >("idle");
+  const [pairMessage, setPairMessage] = useState<string | undefined>();
 
   useEffect(() => {
     const onMessage = (event: MessageEvent<HostToWebviewMessage>) => {
@@ -293,6 +333,43 @@ export default function App() {
           break;
         case "capturing":
           setCapturingDeviceId(message.deviceId);
+          break;
+        case "wireless":
+          setWirelessPairing(message.pairing);
+          break;
+        case "pairingStatus":
+          setPairStatus(message.status);
+          setPairMessage(message.message);
+          if (message.status === "done") {
+            post({ type: "stopQrPairing" });
+            setWirelessOpen(false);
+            setPairMode("qr");
+            setQrState({ status: "idle" });
+            setQrUnsupported(false);
+            setPairCode("");
+            setManualMode(false);
+            setManualAddress("");
+          }
+          break;
+        case "qrPairing":
+          if (message.status === "unsupported") {
+            setQrUnsupported(true);
+            setPairMode("code");
+            setQrState({ status: "idle" });
+            setPairStatus("idle");
+            setPairMessage(undefined);
+          } else if (message.status === "starting") {
+            setQrState({ status: "starting" });
+          } else if (message.status === "waiting" && message.qr) {
+            setQrState({ status: "waiting", size: message.qr.size, path: message.qr.path });
+          } else if (message.status === "error") {
+            setQrState({
+              status: "error",
+              message: message.message ?? "QR pairing did not work. Try a new code.",
+            });
+            setPairStatus("idle");
+            setPairMessage(undefined);
+          }
           break;
         case "error":
           setError(message.message);
@@ -338,7 +415,97 @@ export default function App() {
     }
   }, [usableDevices, selectedDeviceId]);
 
+  // Watch for the phone's pairing dialog while the Wi-Fi panel is open.
+  useEffect(() => {
+    if (!wirelessOpen) {
+      return;
+    }
+    const scan = () => post({ type: "scanWireless" });
+    scan();
+    const timer = setInterval(scan, 2000);
+    return () => clearInterval(timer);
+  }, [wirelessOpen]);
+
+  // Close the Wi-Fi panel as soon as a phone connects.
+  useEffect(() => {
+    if (usableDevices.length > 0 && wirelessOpen) {
+      post({ type: "stopQrPairing" });
+      setWirelessOpen(false);
+      setPairStatus("idle");
+      setPairMessage(undefined);
+      setQrState({ status: "idle" });
+    }
+  }, [usableDevices.length, wirelessOpen]);
+
   const capturing = capturingDeviceId !== undefined;
+  const pairBusy = pairStatus === "pairing" || pairStatus === "connecting";
+
+  const startQr = useCallback(() => {
+    setQrState({ status: "starting" });
+    setPairStatus("idle");
+    setPairMessage(undefined);
+    post({ type: "startQrPairing" });
+  }, []);
+
+  const switchMode = useCallback(
+    (mode: "qr" | "code") => {
+      if (mode === pairMode) {
+        return;
+      }
+      setPairMode(mode);
+      setPairStatus("idle");
+      setPairMessage(undefined);
+      if (mode === "qr") {
+        startQr();
+      } else {
+        post({ type: "stopQrPairing" });
+        setQrState({ status: "idle" });
+      }
+    },
+    [pairMode, startQr],
+  );
+
+  const openWireless = useCallback(() => {
+    setWirelessOpen(true);
+    setPairStatus("idle");
+    setPairMessage(undefined);
+    setPairMode("qr");
+    setQrState({ status: "starting" });
+    setQrUnsupported(false);
+    setHelpOpen(true);
+    setPairCode("");
+    setManualMode(false);
+    setManualAddress("");
+    setWirelessPairing([]);
+    post({ type: "startQrPairing" });
+  }, []);
+
+  const closeWireless = useCallback(() => {
+    post({ type: "stopQrPairing" });
+    setWirelessOpen(false);
+    setPairStatus("idle");
+    setPairMessage(undefined);
+    setQrState({ status: "idle" });
+  }, []);
+
+  const submitPair = useCallback(() => {
+    if (pairBusy) {
+      return;
+    }
+    if (pairCode.length !== 6) {
+      setPairStatus("error");
+      setPairMessage("Enter the 6-digit code shown on your phone.");
+      return;
+    }
+    setPairStatus("pairing");
+    setPairMessage("Pairing with your phone...");
+    const endpoint = manualMode ? manualAddress.trim() : "";
+    post({
+      type: "pairWireless",
+      code: pairCode,
+      ...(endpoint ? { endpoint } : {}),
+    });
+  }, [pairBusy, pairCode, manualMode, manualAddress]);
 
   const handleCapture = useCallback(() => {
     if (selectedDeviceId) {
@@ -507,6 +674,201 @@ export default function App() {
             {capturing ? "Taking screenshot..." : "Take screenshot"}
           </button>
         </>
+      ) : wirelessOpen ? (
+        <div className="wireless-panel">
+          <div className="wireless-head">
+            <strong>Connect over Wi-Fi</strong>
+            <button type="button" className="link-btn" onClick={closeWireless}>
+              Cancel
+            </button>
+          </div>
+          <details
+            className="first-time"
+            open={helpOpen}
+            onToggle={(event) => setHelpOpen(event.currentTarget.open)}
+          >
+            <summary>First time on Android?</summary>
+            <ol className="steps">
+              <li>
+                Open <strong>Settings &gt; About phone</strong> and tap{" "}
+                <strong>Build number</strong> 7 times. On Samsung, Build number is under{" "}
+                <strong>Software information</strong>.
+              </li>
+              <li>
+                Open <strong>Developer options</strong> and turn on{" "}
+                <strong>Wireless debugging</strong>.
+              </li>
+              <li>
+                In <strong>Wireless debugging</strong>, tap{" "}
+                <strong>Pair device with QR code</strong>.
+              </li>
+              <li>
+                Keep the phone and computer on the same Wi-Fi. Guest and office Wi-Fi often blocks
+                phone discovery.
+              </li>
+            </ol>
+            <p className="first-time-note">
+              A USB cable is easier for first setup: plug in, turn on USB debugging, and tap Allow.
+            </p>
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => post({ type: "openAndroidHelp" })}
+            >
+              Android&apos;s official setup steps
+            </button>
+          </details>
+          <div className="mode-tabs" role="tablist" aria-label="Pairing method">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pairMode === "qr"}
+              className={pairMode === "qr" ? "mode-tab active" : "mode-tab"}
+              disabled={qrUnsupported && pairMode !== "qr"}
+              onClick={() => switchMode("qr")}
+            >
+              QR code
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={pairMode === "code"}
+              className={pairMode === "code" ? "mode-tab active" : "mode-tab"}
+              onClick={() => switchMode("code")}
+            >
+              Pairing code
+            </button>
+          </div>
+          {pairMode === "qr" ? (
+            <div className="qr-pairing" role="tabpanel">
+              {pairStatus === "connecting" ? (
+                <p className="loader-line">
+                  <span className="spinner small" aria-hidden="true" />
+                  <span>{pairMessage ?? "Paired. Connecting to your phone..."}</span>
+                </p>
+              ) : qrState.status === "error" ? (
+                <>
+                  <p className="pair-error" role="alert">
+                    {qrState.message}
+                  </p>
+                  <div className="guide-actions">
+                    <button type="button" className="primary" onClick={startQr}>
+                      Show a new code
+                    </button>
+                    <button type="button" onClick={() => switchMode("code")}>
+                      Use a pairing code
+                    </button>
+                    <button type="button" onClick={() => post({ type: "refreshDevices" })}>
+                      Check again
+                    </button>
+                  </div>
+                </>
+              ) : qrState.status === "waiting" ? (
+                <>
+                  <p className="wireless-found">
+                    On your phone, open <strong>Wireless debugging</strong> and tap{" "}
+                    <strong>Pair device with QR code</strong>. Point the phone at this code.
+                  </p>
+                  <QrCode size={qrState.size} path={qrState.path} />
+                  <p className="loader-line">
+                    <span className="spinner small" aria-hidden="true" />
+                    <span>Waiting for your phone...</span>
+                  </p>
+                </>
+              ) : (
+                <p className="loader-line">
+                  <span className="spinner small" aria-hidden="true" />
+                  <span>Making a QR code...</span>
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="code-pairing" role="tabpanel">
+              {qrUnsupported ? (
+                <div className="qr-note">
+                  <p>
+                    QR pairing needs Android SDK Platform-Tools 37.0.3 or newer. Update it, or use a
+                    pairing code below.
+                  </p>
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={() => post({ type: "openAdbInstallPage" })}
+                  >
+                    Download Android tools
+                  </button>
+                </div>
+              ) : null}
+              <ol className="steps">
+                <li>
+                  On your phone, open <strong>Wireless debugging</strong> and tap{" "}
+                  <strong>Pair device with pairing code</strong>. Keep that screen open.
+                </li>
+              </ol>
+              {wirelessPairing.length > 0 ? (
+                <p className="wireless-found">
+                  Phone found. Enter the 6-digit code shown on your phone.
+                </p>
+              ) : (
+                <p className="loader-line">
+                  <span className="spinner small" aria-hidden="true" />
+                  <span>Looking for your phone...</span>
+                </p>
+              )}
+              <form
+                className="pair-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitPair();
+                }}
+              >
+                <input
+                  className="code-input"
+                  aria-label="6-digit pairing code"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  placeholder="6-digit code"
+                  value={pairCode}
+                  disabled={pairBusy}
+                  onChange={(event) =>
+                    setPairCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                />
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={pairBusy || pairCode.length !== 6}
+                >
+                  {pairBusy ? "Pairing..." : "Pair"}
+                </button>
+              </form>
+              {manualMode ? (
+                <input
+                  className="address-input"
+                  aria-label="Pairing address"
+                  autoComplete="off"
+                  placeholder="IP:port from pairing dialog"
+                  value={manualAddress}
+                  disabled={pairBusy}
+                  onChange={(event) => setManualAddress(event.target.value)}
+                />
+              ) : (
+                <button type="button" className="link-btn" onClick={() => setManualMode(true)}>
+                  Enter pairing address manually
+                </button>
+              )}
+              {pairMessage ? (
+                <p
+                  className={pairStatus === "error" ? "pair-error" : "pair-progress"}
+                  role={pairStatus === "error" ? "alert" : "status"}
+                >
+                  {pairMessage}
+                </p>
+              ) : null}
+            </div>
+          )}
+        </div>
       ) : (
         <div className="guide">
           <p>
@@ -522,16 +884,21 @@ export default function App() {
             <li>Turn on USB debugging in the phone developer options.</li>
             <li>Tap Allow on the phone if it asks.</li>
           </ol>
-          <button
-            type="button"
-            disabled={checkingAgain}
-            onClick={() => {
-              setCheckingAgain(true);
-              post({ type: "refreshDevices" });
-            }}
-          >
-            {checkingAgain ? "Checking..." : "Check again"}
-          </button>
+          <div className="guide-actions">
+            <button type="button" className="primary" onClick={openWireless}>
+              Connect over Wi-Fi
+            </button>
+            <button
+              type="button"
+              disabled={checkingAgain}
+              onClick={() => {
+                setCheckingAgain(true);
+                post({ type: "refreshDevices" });
+              }}
+            >
+              {checkingAgain ? "Checking..." : "Check again"}
+            </button>
+          </div>
         </div>
       )}
     </div>

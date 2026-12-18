@@ -21,6 +21,18 @@ export interface CommandResult {
   exitCode: number;
 }
 
+export interface RunningCommandResult extends CommandResult {
+  /** True when stop() asked the process to quit. */
+  stopped: boolean;
+}
+
+export interface RunningCommand {
+  /** Stop the process. Safe to call after it has exited. */
+  stop(): void;
+  /** Resolves when the process closes. Rejects if it could not start. */
+  done: Promise<RunningCommandResult>;
+}
+
 export interface CommandRunner {
   run(
     file: string,
@@ -34,6 +46,15 @@ export interface CommandRunner {
     destinationPath: string,
     opts?: { timeoutMs?: number; cwd?: string },
   ): Promise<{ stderr: string; bytesWritten: number }>;
+  /** Start a command that keeps running and reports its output as it arrives. */
+  start(
+    file: string,
+    args: string[],
+    opts?: {
+      cwd?: string;
+      onOutput?: (text: string, stream: "stdout" | "stderr") => void;
+    },
+  ): RunningCommand;
 }
 
 const MAX_TEXT_BUFFER = 10 * 1024 * 1024;
@@ -146,6 +167,79 @@ export class NodeCommandRunner implements CommandRunner {
         });
       });
     });
+  }
+
+  start(
+    file: string,
+    args: string[],
+    opts: { cwd?: string; onOutput?: (text: string, stream: "stdout" | "stderr") => void } = {},
+  ): RunningCommand {
+    const child = spawn(file, args, {
+      windowsHide: true,
+      shell: false,
+      cwd: opts.cwd,
+    });
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    let stopped = false;
+    let outputSize = 0;
+    let settled = false;
+    const stdoutChunks: string[] = [];
+    const stderrChunks: string[] = [];
+
+    const done = new Promise<RunningCommandResult>((resolve, reject) => {
+      const fail = (err: Error) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        reject(err);
+      };
+      const collect = (stream: "stdout" | "stderr", text: string) => {
+        if (settled) {
+          return;
+        }
+        outputSize += text.length;
+        if (outputSize > MAX_TEXT_BUFFER) {
+          child.kill();
+          fail(new CommandError(`Output of '${file}' exceeded 10 MB limit.`));
+          return;
+        }
+        if (stream === "stdout") {
+          stdoutChunks.push(text);
+        } else {
+          stderrChunks.push(text);
+        }
+        opts.onOutput?.(text, stream);
+      };
+      child.stdout.on("data", (text: string) => collect("stdout", text));
+      child.stderr.on("data", (text: string) => collect("stderr", text));
+      child.on("error", (err) => {
+        fail(wrapSpawnError(file, err));
+      });
+      child.on("close", (code) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        resolve({
+          stdout: stdoutChunks.join(""),
+          stderr: stderrChunks.join(""),
+          exitCode: code ?? -1,
+          stopped,
+        });
+      });
+    });
+
+    return {
+      stop() {
+        if (!stopped) {
+          stopped = true;
+          child.kill();
+        }
+      },
+      done,
+    };
   }
 }
 

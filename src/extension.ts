@@ -6,6 +6,13 @@ import { NodeCommandRunner } from "./devices/commandRunner";
 import { IosProvider } from "./devices/iosProvider";
 import { deviceDisplayName, transportLabel } from "./devices/parsers";
 import type { DeviceInfo, ProviderSettings, ScreenshotMeta } from "./devices/types";
+import { AndroidWireless, pairFailureMessage, type QrPairingSession } from "./devices/wireless";
+import {
+  connectWirelessEndpoints,
+  isUsableWifiDevice,
+  SHORT_CONNECT_TIMEOUT_MS,
+  waitForWirelessDevice,
+} from "./devices/wirelessWait";
 import { CaptureService } from "./services/captureService";
 import { copyImageFiles } from "./services/imageClipboard";
 import { buildGuideHtml } from "./views/guideHtml";
@@ -30,6 +37,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const androidProvider = new AndroidProvider(runner, settings);
   const iosProvider = new IosProvider(runner, settings);
   const providers = [androidProvider, iosProvider];
+  const wireless = new AndroidWireless(runner, settings);
 
   function resolveOutputDirPath(): string {
     const cfg = vscode.workspace.getConfiguration("mobileScreenshot");
@@ -66,6 +74,9 @@ export function activate(context: vscode.ExtensionContext): void {
   let selectedFileName: string | undefined;
   let selectedDeviceId: string | undefined;
   let refreshingDevices = false;
+  let pairingInProgress = false;
+  let qrSequence = 0;
+  let activeQr: { seq: number; session: QrPairingSession } | undefined;
   // A capture writes the PNG straight into the folder, so the file watcher
   // can spot it while it is still being written. Hold folder scans until the
   // capture is done and only show the finished image.
@@ -147,6 +158,161 @@ export function activate(context: vscode.ExtensionContext): void {
   }
   async function broadcastError(message: string): Promise<void> {
     await sidebarView?.showError(message);
+  }
+  async function broadcastWireless(): Promise<void> {
+    const scan = await wireless.scan();
+    await sidebarView?.post({
+      type: "wireless",
+      pairing: scan.pairing.map((s) => ({ name: s.name, address: s.address })),
+      connect: scan.connect.map((s) => ({ name: s.name, address: s.address })),
+    });
+  }
+  async function broadcastPairingStatus(
+    status: "pairing" | "connecting" | "done" | "error",
+    message?: string,
+  ): Promise<void> {
+    await sidebarView?.post({
+      type: "pairingStatus",
+      status,
+      ...(message ? { message } : {}),
+    });
+  }
+
+  async function broadcastQrPairing(
+    status: "starting" | "waiting" | "connecting" | "unsupported" | "error",
+    extra: {
+      qr?: { size: number; path: string };
+      message?: string;
+    } = {},
+  ): Promise<void> {
+    await sidebarView?.post({ type: "qrPairing", status, ...extra });
+  }
+
+  function stopQrPairingFlow(): void {
+    qrSequence += 1;
+    const active = activeQr;
+    activeQr = undefined;
+    active?.session.stop();
+  }
+
+  function delay(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function connectDiscoveredWireless(): Promise<void> {
+    const scan = await wireless.scan();
+    await connectWirelessEndpoints(
+      scan.connect,
+      (address, timeoutMs) => wireless.connect(address, timeoutMs),
+      new Set<string>(),
+      SHORT_CONNECT_TIMEOUT_MS,
+    );
+  }
+
+  async function refreshDevicesForWait(): Promise<DeviceInfo[]> {
+    while (refreshingDevices) {
+      await delay(100);
+    }
+    await refreshDevices();
+    return devicesState.devices;
+  }
+
+  async function waitForWirelessConnection(): Promise<DeviceInfo | undefined> {
+    return waitForWirelessDevice({
+      scan: () => wireless.scan(),
+      connect: (address, timeoutMs) => wireless.connect(address, timeoutMs),
+      refresh: refreshDevicesForWait,
+      delay,
+    });
+  }
+
+  async function pairWirelessPhone(code: string, endpoint?: string): Promise<void> {
+    if (pairingInProgress) {
+      return;
+    }
+    pairingInProgress = true;
+    try {
+      const cleanCode = String(code ?? "").replace(/\D/g, "");
+      if (cleanCode.length !== 6) {
+        await broadcastPairingStatus("error", "Enter the 6-digit code shown on your phone.");
+        return;
+      }
+      await broadcastPairingStatus("pairing", "Pairing with your phone...");
+      const result = await wireless.pair(cleanCode, endpoint?.trim() || undefined);
+      if (!result.ok) {
+        await broadcastPairingStatus("error", pairFailureMessage(result));
+        return;
+      }
+      await broadcastPairingStatus("connecting", "Paired. Connecting to your phone...");
+      const device = await waitForWirelessConnection();
+      if (!device) {
+        await broadcastPairingStatus(
+          "error",
+          "Paired, but the phone did not connect. Keep Wireless debugging on, then press Check again.",
+        );
+        return;
+      }
+      await broadcastPairingStatus(
+        "done",
+        device.state === "unauthorized"
+          ? "Paired. Tap Allow on your phone to finish."
+          : "Paired and connected.",
+      );
+    } finally {
+      pairingInProgress = false;
+    }
+  }
+
+  async function startQrPairingFlow(): Promise<void> {
+    stopQrPairingFlow();
+    const seq = qrSequence;
+    await broadcastQrPairing("starting");
+    const supported = await wireless.supportsQrPairing();
+    if (seq !== qrSequence) {
+      return;
+    }
+    if (!supported) {
+      await broadcastQrPairing("unsupported");
+      return;
+    }
+    const session = wireless.startQrPairing((qr) => {
+      if (seq !== qrSequence) {
+        return;
+      }
+      void broadcastQrPairing("waiting", { qr });
+    });
+    const active = { seq, session };
+    activeQr = active;
+    void session.done.then(async (result) => {
+      if (seq !== qrSequence || activeQr !== active) {
+        return;
+      }
+      activeQr = undefined;
+      if (!result.ok) {
+        if (result.reason !== "cancelled") {
+          await broadcastQrPairing("error", { message: result.message });
+        }
+        return;
+      }
+      await broadcastPairingStatus("connecting", "Paired. Connecting to your phone...");
+      const device = await waitForWirelessConnection();
+      if (seq !== qrSequence) {
+        return;
+      }
+      if (!device) {
+        await broadcastQrPairing("error", {
+          message:
+            "Paired, but the phone did not connect. Keep Wireless debugging on, then press Check again.",
+        });
+        return;
+      }
+      await broadcastPairingStatus(
+        "done",
+        device.state === "unauthorized"
+          ? "Paired. Tap Allow on your phone to finish."
+          : "Paired and connected.",
+      );
+    });
   }
 
   async function runCapture(device: DeviceInfo): Promise<ScreenshotMeta | undefined> {
@@ -325,6 +491,27 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       case "refreshDevices":
         await refreshDevices();
+        if (!devicesState.devices.some(isUsableWifiDevice)) {
+          await connectDiscoveredWireless();
+          await refreshDevices();
+        }
+        return;
+      case "scanWireless":
+        await broadcastWireless();
+        return;
+      case "pairWireless":
+        await pairWirelessPhone(message.code, message.endpoint);
+        return;
+      case "startQrPairing":
+        await startQrPairingFlow();
+        return;
+      case "stopQrPairing":
+        stopQrPairingFlow();
+        return;
+      case "openAndroidHelp":
+        await vscode.env.openExternal(
+          vscode.Uri.parse("https://developer.android.com/studio/run/device"),
+        );
         return;
       case "selectDevice":
         selectedDeviceId = message.deviceId;
@@ -452,6 +639,7 @@ export function activate(context: vscode.ExtensionContext): void {
     getSelectedDeviceId: () => selectedDeviceId,
     localResourceRoots,
     onMessage: handleWebviewMessage,
+    onViewDisposed: stopQrPairingFlow,
   };
   sidebarView = new ScreenshotsViewProvider(webviewDeps);
 
@@ -593,6 +781,7 @@ export function activate(context: vscode.ExtensionContext): void {
   watcher.onDidCreate(scheduleScan);
   watcher.onDidDelete(scheduleScan);
   context.subscriptions.push(watcher);
+  context.subscriptions.push({ dispose: () => stopQrPairingFlow() });
 
   // Check for phones again and again, so plugging one in is enough.
   const devicePoller = setInterval(() => {

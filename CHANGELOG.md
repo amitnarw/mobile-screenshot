@@ -4,6 +4,12 @@ Plain notes on what changed in each release.
 
 ## Unreleased
 
+- Connect an Android phone over Wi-Fi with a QR code when Android
+  SDK Platform-Tools 37.0.3 or newer is installed. Older tools still
+  use the 6-digit pairing code.
+- The Wi-Fi panel now has a short First time on Android? block that
+  explains Developer options and Wireless debugging. The guide and
+  README cover the same steps.
 - Pick several photos with the tick boxes and copy or delete them
   together. Copy images puts one picture on your clipboard, or the
   files when you pick more than one.
@@ -12,6 +18,11 @@ Plain notes on what changed in each release.
 - The phone and Take screenshot area now sits in its own panel, and
   the Screenshots heading is plain text.
 - Removed the iPhone note from the sidebar on Windows and Linux.
+
+## 0.1.1
+
+- Lowered the minimum VS Code version so the extension works in
+  Antigravity IDE and other VS Code forks.
 
 ## 0.1.0
 

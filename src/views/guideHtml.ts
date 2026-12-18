@@ -224,6 +224,7 @@ h1 { font-size: 27px; line-height: 1.2; margin: 0 0 8px; }
   color: var(--vscode-descriptionForeground);
   font-size: 12.5px;
 }
+.chapter > .note { margin: 0 0 18px; }
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -337,12 +338,13 @@ export function buildGuideHtml(webview: Pick<vscode.Webview, "cspSource">): stri
 
 <section id="connect" class="chapter">
   <h2><span class="chapter-num">1</span> Connect your phone</h2>
+  <p class="note">First time on Android? Open Settings &gt; About phone and tap <strong>Build number</strong> 7 times. On Samsung it is under <strong>Software information</strong>. Then open <strong>Developer options</strong>.</p>
   <div class="choice-grid">
     <article class="choice-card">
       ${CABLE_ART}
       <h3>With a cable</h3>
       <ol>
-        <li>Turn on <strong>Developer options</strong> and <strong>USB debugging</strong> on the phone.</li>
+        <li>Turn on <strong>USB debugging</strong> in Developer options.</li>
         <li>Plug the phone into the computer.</li>
         <li>Tap <strong>Allow</strong> on the phone.</li>
       </ol>
@@ -352,13 +354,13 @@ export function buildGuideHtml(webview: Pick<vscode.Webview, "cspSource">): stri
       <h3>Over Wi-Fi</h3>
       <ol>
         <li>Put the phone and computer on the <strong>same Wi-Fi</strong>.</li>
-        <li>Turn on <strong>Wireless debugging</strong>, then tap <strong>Pair device with pairing code</strong>.</li>
-        <li>Run <code>adb pair IP:PORT</code> on the computer and type the code.</li>
-        <li>Turn Wireless debugging off and on again. Tick <strong>Always allow on this network</strong>.</li>
+        <li>Turn on <strong>Wireless debugging</strong>, then tap <strong>Pair device with QR code</strong>.</li>
+        <li>Press <strong>Connect over Wi-Fi</strong> in the sidebar and point the phone at the QR code. If your tools are older, tap <strong>Pair device with pairing code</strong> and type the 6-digit code on the Pairing code tab instead.</li>
+        <li>On the phone, tick <strong>Always allow on this network</strong> when asked.</li>
       </ol>
     </article>
   </div>
-  <p class="note">Pair once. After that the phone joins on its own when it is back on that Wi-Fi. iPhone needs a Mac with Xcode.</p>
+  <p class="note">No terminal commands needed. Pair once, then the phone joins on its own when it is back on that Wi-Fi. iPhone needs a Mac with Xcode.</p>
 </section>
 
 <section id="take" class="chapter">
@@ -394,7 +396,7 @@ export function buildGuideHtml(webview: Pick<vscode.Webview, "cspSource">): stri
   <div class="fix-grid">
     <div class="fix-card">
       <h3>Phone not showing up</h3>
-      <p>Unlock the phone and tap Allow. Check the cable, or that both are on the same Wi-Fi. Then press <strong>Refresh devices</strong> or <strong>Check again</strong>.</p>
+      <p>Unlock the phone and tap Allow. Check the cable, or that both are on the same Wi-Fi. For Wi-Fi, press <strong>Connect over Wi-Fi</strong> and scan the QR code. Older tools can use the 6-digit pairing code instead. Guest or office Wi-Fi often blocks discovery. Then press <strong>Check again</strong>.</p>
     </div>
     <div class="fix-card">
       <h3>Black or blank photo</h3>
