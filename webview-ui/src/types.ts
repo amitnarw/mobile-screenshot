@@ -55,6 +55,7 @@ export type WebviewToHostMessage =
   | { type: "deleteScreenshots"; fileNames: string[] }
   | { type: "openOutputFolder" }
   | { type: "openAdbInstallPage" }
+  | { type: "openWebsite" }
   | { type: "openGuide" }
   | { type: "scanWireless" }
   | { type: "pairWireless"; code: string; endpoint?: string }

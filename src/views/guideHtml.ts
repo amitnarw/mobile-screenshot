@@ -225,6 +225,14 @@ h1 { font-size: 27px; line-height: 1.2; margin: 0 0 8px; }
   font-size: 12.5px;
 }
 .chapter > .note { margin: 0 0 18px; }
+.author {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.3));
+  color: var(--vscode-descriptionForeground);
+  font-size: 13px;
+}
+.author p { margin: 0; }
 .split {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -439,6 +447,9 @@ export function buildGuideHtml(webview: Pick<vscode.Webview, "cspSource">): stri
   </div>
 </details>
 </main>
+<footer class="author">
+  <p>By Amit Narwal · <a href="https://amitnarwal.com">amitnarwal.com</a></p>
+</footer>
 </body>
 </html>`;
 }

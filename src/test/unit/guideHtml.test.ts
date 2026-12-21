@@ -15,6 +15,7 @@ describe("buildGuideHtml", () => {
     expect(html).toContain("Pick your photos");
     expect(html).toContain("Copy images");
     expect(html).toContain("If something is off");
+    expect(html).toContain('href="https://amitnarwal.com"');
   });
 
   it("draws the four inline illustrations without external images", () => {

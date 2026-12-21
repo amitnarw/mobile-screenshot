@@ -283,12 +283,13 @@ export default function App() {
   const [checkingAgain, setCheckingAgain] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(() => new Set());
+  const [selectBarMounted, setSelectBarMounted] = useState(false);
+  const [lastSelectedCount, setLastSelectedCount] = useState(0);
   const [wirelessOpen, setWirelessOpen] = useState(false);
   const [wirelessPairing, setWirelessPairing] = useState<WirelessEndpoint[]>([]);
   const [pairMode, setPairMode] = useState<"qr" | "code">("qr");
   const [qrState, setQrState] = useState<QrUiState>({ status: "idle" });
   const [qrUnsupported, setQrUnsupported] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(true);
   const [pairCode, setPairCode] = useState("");
   const [manualMode, setManualMode] = useState(false);
   const [manualAddress, setManualAddress] = useState("");
@@ -472,7 +473,6 @@ export default function App() {
     setPairMode("qr");
     setQrState({ status: "starting" });
     setQrUnsupported(false);
-    setHelpOpen(true);
     setPairCode("");
     setManualMode(false);
     setManualAddress("");
@@ -543,6 +543,26 @@ export default function App() {
   }, []);
 
   const allSelected = screenshots.length > 0 && selectedFiles.size === screenshots.length;
+  const selectionCount = selectedFiles.size;
+  const hasSelection = selectionCount > 0 && screenshots.length > 0;
+
+  useEffect(() => {
+    if (selectionCount > 0) {
+      setLastSelectedCount(selectionCount);
+    }
+  }, [selectionCount]);
+
+  useEffect(() => {
+    if (hasSelection) {
+      setSelectBarMounted(true);
+      return;
+    }
+    if (!selectBarMounted) {
+      return;
+    }
+    const timer = window.setTimeout(() => setSelectBarMounted(false), 160);
+    return () => window.clearTimeout(timer);
+  }, [hasSelection, selectBarMounted]);
 
   const toggleSelectAll = useCallback(() => {
     setSelectedFiles((current) => {
@@ -682,42 +702,6 @@ export default function App() {
               Cancel
             </button>
           </div>
-          <details
-            className="first-time"
-            open={helpOpen}
-            onToggle={(event) => setHelpOpen(event.currentTarget.open)}
-          >
-            <summary>First time on Android?</summary>
-            <ol className="steps">
-              <li>
-                Open <strong>Settings &gt; About phone</strong> and tap{" "}
-                <strong>Build number</strong> 7 times. On Samsung, Build number is under{" "}
-                <strong>Software information</strong>.
-              </li>
-              <li>
-                Open <strong>Developer options</strong> and turn on{" "}
-                <strong>Wireless debugging</strong>.
-              </li>
-              <li>
-                In <strong>Wireless debugging</strong>, tap{" "}
-                <strong>Pair device with QR code</strong>.
-              </li>
-              <li>
-                Keep the phone and computer on the same Wi-Fi. Guest and office Wi-Fi often blocks
-                phone discovery.
-              </li>
-            </ol>
-            <p className="first-time-note">
-              A USB cable is easier for first setup: plug in, turn on USB debugging, and tap Allow.
-            </p>
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => post({ type: "openAndroidHelp" })}
-            >
-              Android&apos;s official setup steps
-            </button>
-          </details>
           <div className="mode-tabs" role="tablist" aria-label="Pairing method">
             <button
               type="button"
@@ -765,9 +749,8 @@ export default function App() {
                 </>
               ) : qrState.status === "waiting" ? (
                 <>
-                  <p className="wireless-found">
-                    On your phone, open <strong>Wireless debugging</strong> and tap{" "}
-                    <strong>Pair device with QR code</strong>. Point the phone at this code.
+                  <p className="wireless-instruction">
+                    On your phone: <strong>Wireless debugging → Pair device with QR code</strong>.
                   </p>
                   <QrCode size={qrState.size} path={qrState.path} />
                   <p className="loader-line">
@@ -799,12 +782,9 @@ export default function App() {
                   </button>
                 </div>
               ) : null}
-              <ol className="steps">
-                <li>
-                  On your phone, open <strong>Wireless debugging</strong> and tap{" "}
-                  <strong>Pair device with pairing code</strong>. Keep that screen open.
-                </li>
-              </ol>
+              <p className="wireless-instruction">
+                On your phone: <strong>Wireless debugging → Pair device with pairing code</strong>.
+              </p>
               {wirelessPairing.length > 0 ? (
                 <p className="wireless-found">
                   Phone found. Enter the 6-digit code shown on your phone.
@@ -958,16 +938,34 @@ export default function App() {
             </button>
           ) : null}
         </div>
-        {selectedFiles.size > 0 && screenshots.length > 0 ? (
-          <div className="select-bar" role="toolbar" aria-label="Selected photos actions">
-            <span className="select-count">{selectedFiles.size} selected</span>
-            <button type="button" className="primary" onClick={copySelected}>
-              Copy images
+        {(hasSelection || selectBarMounted) && screenshots.length > 0 ? (
+          <div
+            className={hasSelection ? "select-bar" : "select-bar closing"}
+            role="toolbar"
+            aria-label="Selected photos actions"
+            aria-hidden={!hasSelection}
+          >
+            <span className="select-count">
+              {selectionCount > 0 ? selectionCount : lastSelectedCount} selected
+            </span>
+            <button
+              type="button"
+              className="primary"
+              title="Copy images"
+              tabIndex={hasSelection ? undefined : -1}
+              onClick={copySelected}
+            >
+              Copy
             </button>
-            <button type="button" className="danger" onClick={deleteSelected}>
+            <button
+              type="button"
+              className="danger"
+              tabIndex={hasSelection ? undefined : -1}
+              onClick={deleteSelected}
+            >
               Delete
             </button>
-            <button type="button" onClick={clearSelection}>
+            <button type="button" tabIndex={hasSelection ? undefined : -1} onClick={clearSelection}>
               Clear
             </button>
           </div>
@@ -1076,6 +1074,12 @@ export default function App() {
       <div className="guide-footer">
         <button type="button" className="link-btn" onClick={() => post({ type: "openGuide" })}>
           How to use this extension
+        </button>
+        <span className="footer-sep" aria-hidden="true">
+          ·
+        </span>
+        <button type="button" className="link-btn" onClick={() => post({ type: "openWebsite" })}>
+          amitnarwal.com
         </button>
       </div>
     </main>

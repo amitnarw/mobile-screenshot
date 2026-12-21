@@ -619,6 +619,9 @@ export function activate(context: vscode.ExtensionContext): void {
       case "openAdbInstallPage":
         await vscode.env.openExternal(vscode.Uri.parse("https://developer.android.com/tools/adb"));
         return;
+      case "openWebsite":
+        await vscode.env.openExternal(vscode.Uri.parse("https://amitnarwal.com"));
+        return;
       case "openGuide":
         openGuide();
         return;

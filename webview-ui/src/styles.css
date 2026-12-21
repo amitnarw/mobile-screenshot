@@ -350,33 +350,8 @@ button.phone-trigger[aria-expanded="true"] .phone-chev svg {
   font-size: 13px;
 }
 
-.first-time {
-  padding: 0 10px;
-  border: 1px solid var(--vscode-widget-border, #5a5a5a);
-  border-radius: 8px;
-  background: var(--vscode-sideBar-background);
-  font-size: 12px;
-}
-
-.first-time summary {
-  cursor: pointer;
-  padding: 8px 0;
-  font-weight: 600;
-}
-
-.first-time[open] summary {
-  padding-bottom: 4px;
-}
-
-.first-time .steps {
-  margin: 2px 0 8px;
-  padding-left: 18px;
-  line-height: 1.45;
-}
-
-.first-time-note {
-  margin: 0 0 4px;
-  color: var(--vscode-descriptionForeground);
+.wireless-instruction {
+  margin: 0;
   line-height: 1.45;
 }
 
@@ -608,6 +583,48 @@ button.phone-trigger[aria-expanded="true"] .phone-chev svg {
   padding: 6px 8px;
   border-radius: 8px;
   background: var(--vscode-sideBar-background);
+  overflow: hidden;
+  transform-origin: top center;
+  animation: selectBarIn 180ms ease-out;
+}
+
+.select-bar.closing {
+  pointer-events: none;
+  animation: selectBarOut 160ms ease-in forwards;
+}
+
+@keyframes selectBarIn {
+  from {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    max-height: 120px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes selectBarOut {
+  from {
+    max-height: 120px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    transform: translateY(-5px);
+  }
 }
 
 .select-count {
@@ -628,20 +645,31 @@ button.phone-trigger[aria-expanded="true"] .phone-chev svg {
   margin-top: auto;
   padding-top: 12px;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: 2px 4px;
 }
 
-/* Sidebar gallery. The grid adds more columns as the sidebar gets
-   wider and drops them as it gets narrower. */
+.footer-sep {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Sidebar gallery. Cards keep a comfortable width and wrap to new rows
+   as the sidebar gets wider instead of shrinking into narrow columns. */
 .thumb-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: 12px;
   padding-bottom: 2px;
 }
 
 /* Each screenshot sits on a darker card inside the gallery panel. */
 .thumb-card {
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 280px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -651,10 +679,15 @@ button.phone-trigger[aria-expanded="true"] .phone-chev svg {
   border-radius: 10px;
   border: 1px solid var(--vscode-widget-border, #5a5a5a);
   background: var(--vscode-sideBar-background);
+  transition: background-color 160ms ease;
 }
 
 .thumb-card.selected {
-  box-shadow: 0 0 0 2px var(--vscode-focusBorder, #007fd4);
+  background: color-mix(
+    in srgb,
+    var(--vscode-button-background, #007acc) 22%,
+    var(--vscode-sideBar-background, #252526)
+  );
 }
 
 .thumb-card.pending {
@@ -846,6 +879,10 @@ button.phone-trigger[aria-expanded="true"] .phone-chev svg {
   .phone-menu,
   .phone-refresh:disabled .option-check svg {
     animation: none;
+  }
+
+  .select-bar.closing {
+    opacity: 0;
   }
 
   /* biome-ignore lint/style/noDescendingSpecificity: reduced motion override after the base chevron rule. */

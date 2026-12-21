@@ -20,4 +20,3 @@ vsc-extension-quickstart.md
 **/*.ts
 .git/**
 .github/**
-docs/**

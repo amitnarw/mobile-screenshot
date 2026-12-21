@@ -24,15 +24,18 @@ The photo is saved in your workspace folder.
   card also has icon buttons to open it, copy its path, show it in
   the folder, or delete it. Hover an icon to see its name. Delete
   always asks you to confirm first.
-- Tick the box on one or more photos to pick them. A bar above the
-  photos lets you select all, copy the images, delete the picked ones
-  after one confirmation, or clear the selection. Copy puts one image
-  on your clipboard as a picture, or several photos as files.
+- Tick the box on one or more photos to pick them. A bar slides in
+  above the photos with Copy, Delete, and Clear. Select all sits next
+  to the Screenshots heading. Copy puts one image on your clipboard as
+  a picture, or several photos as files.
 - Open How to Use from the sidebar title bar, the link at the bottom
   of the sidebar, or the command palette for a short guide inside
   VS Code.
-- Photos adapt to the sidebar width. Drag the sidebar wider and
-  more photos fit in a row.
+- The sidebar footer also links to [amitnarwal.com](https://amitnarwal.com),
+  and the How to Use guide has the same link at the bottom.
+- Screenshot cards keep a comfortable width when you drag the sidebar
+  wider. When there is room for another card, they wrap into a new
+  column instead of shrinking.
 - Photos that other tools drop into the screenshots folder show up
   too, with no restart.
 - Android phones work on Windows, Mac, and Linux. iPhone capture
@@ -83,14 +86,15 @@ still works for Android.
   the file path, show the file in your file explorer, or delete the
   photo after a confirmation popup.
 - **Pick several photos.** Tick the box in the top-left corner of
-  each photo you want. A bar appears above the photos with Copy
-  images, Delete, and Clear. Select all sits next to the Screenshots
-  heading. Copy images puts one photo on your clipboard as a picture;
-  with more than one it puts the files on your clipboard, so a paste
-  attaches or copies all of them.
+  each photo you want. A bar slides in above the photos with Copy,
+  Delete, and Clear. Select all sits next to the Screenshots heading.
+  Copy puts one photo on your clipboard as a picture; with more than
+  one it puts the files on your clipboard, so a paste attaches or
+  copies all of them.
 - **Open the guide.** Click the book icon by the sidebar title, use
   the How to use this extension link at the bottom of the sidebar, or
-  run Mobile Screenshot: How to Use from the command palette.
+  run Mobile Screenshot: How to Use from the command palette. The
+  footer and guide also link to [amitnarwal.com](https://amitnarwal.com).
 
 ## Settings
 
